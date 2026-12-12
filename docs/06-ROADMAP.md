@@ -29,9 +29,9 @@ El desarrollo se ejecutará por fases incrementales. Cada fase deberá compilar,
 - [x] Pantallas de registro manual, consulta diaria, inconsistencias y correcciones.
 
 ## Fase 4 - Incidencias, Permisos, Días No Laborados y Vacaciones
-- [ ] Tablas `TiposIncidencia`, `Incidencias`, `TiposPermiso`, `Permisos`, `DiasNoLaborados`, `Vacaciones`.
-- [ ] `IncidenciaService` y `VacacionesService`.
-- [ ] Integración de justificaciones, descansos obligatorios y días otorgados por la empresa en el cálculo de `AsistenciaDiaria`.
+- [x] Tablas `TiposIncidencia`, `Incidencias`, `TiposPermiso`, `Permisos`, `DiasNoLaborados`, `Vacaciones`.
+- [x] `IncidenciaService` y `VacacionesService`.
+- [x] Integración de justificaciones, descansos obligatorios y días otorgados por la empresa en el cálculo de `AsistenciaDiaria`.
 
 ## Fase 5 - Horas Extras y Nómina Versionada
 - [ ] Tablas `ReglasHorasExtras`, `HorasExtras`, `CalendarioNomina`, `PeriodosNomina`, `Nominas`, `NominaEmpleados`, `ConceptosNomina`, `DetalleNomina`, `HistorialNomina`, `PagosNomina`.

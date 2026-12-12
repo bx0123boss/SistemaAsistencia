@@ -1,7 +1,7 @@
 # 07 - Estado del desarrollo
 
 **Última actualización:** 2026-12-12  
-**Fase actual:** Fase 3 completada - Listo para Fase 4 (Incidencias, Permisos, Días No Laborados y Vacaciones)
+**Fase actual:** Fase 4 completada - Listo para Fase 5 (Horas Extras y Nómina Versionada)
 
 ---
 
@@ -26,8 +26,8 @@ El proyecto se encuentra en etapa de definición y arranque técnico. La arquite
 | Empleados y Sueldos | Listo (`02_Empleados_Y_Horarios.sql`) | Listo (`EmpleadoService`) | Listo (`Empleados`, `EmpleadoDetalle`) | Completado |
 | Horarios y Asignaciones | Listo (`02_Empleados_Y_Horarios.sql`) | Listo (`HorarioService`) | Listo (`Horarios`, `EmpleadoDetalle`) | Completado |
 | Asistencia Manual | Listo (`03_Asistencia.sql`) | Listo (`AsistenciaService`) | Listo (`Asistencia`, `Inconsistencias`) | Completado |
-| Incidencias / Permisos / Días no laborados | Pendiente | Pendiente | Pendiente | No iniciado |
-| Vacaciones | Pendiente | Pendiente | Pendiente | No iniciado |
+| Incidencias / Permisos / Días no laborados | Listo (`04_Incidencias_Y_Vacaciones.sql`) | Listo (`IncidenciaService`) | Listo (`Incidencias`, `Permisos`, `DiasNoLaborados`) | Completado |
+| Vacaciones | Listo (`04_Incidencias_Y_Vacaciones.sql`) | Listo (`VacacionesService`) | Listo (`Vacaciones`) | Completado |
 | Horas Extras | Pendiente | Pendiente | Pendiente | No iniciado |
 | Nómina y Pagos | Pendiente | Pendiente | Pendiente | No iniciado |
 | Dashboard y Reportes | Pendiente | Pendiente | Pendiente | No iniciado |
@@ -35,9 +35,9 @@ El proyecto se encuentra en etapa de definición y arranque técnico. La arquite
 
 ## 4. Próximos pasos inmediatos
 
-1. Crear los scripts SQL de la **Fase 4 (Incidencias, Permisos, Días No Laborados y Vacaciones)** dentro de `Database/Tables/`.
-2. Implementar `IncidenciaService` y `VacacionesService` junto con su integración en el cálculo de `AsistenciaDiaria` y pantallas Blazor.
-3. Registrar el avance en este archivo después de cada implementación verificada.
+1. Validar las reglas pendientes de nómina (tolerancias, fórmula de descuento por retardo, redondeo y tratamiento de días festivos trabajados / prima vacacional) antes de cerrar la **Fase 5 (Horas Extras y Nómina Versionada)**.
+2. Crear los scripts SQL de la Fase 5 en `Database/Tables/` (`ReglasHorasExtras`, `HorasExtras`, `CalendarioNomina`, `PeriodosNomina`, `Nominas`, `NominaEmpleados`, `ConceptosNomina`, `DetalleNomina`, `HistorialNomina`, `PagosNomina`).
+3. Implementar `HorasExtrasService` y `NominaService` (versionado en `HistorialNomina` y pagos en `PagosNomina`).
 
 ## 5. Reglas pendientes de validar antes de Fase 5
 

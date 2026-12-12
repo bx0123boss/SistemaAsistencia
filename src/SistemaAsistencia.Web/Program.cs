@@ -31,6 +31,8 @@ builder.Services.AddScoped<UsuarioService>();
 builder.Services.AddScoped<EmpleadoService>();
 builder.Services.AddScoped<HorarioService>();
 builder.Services.AddScoped<AsistenciaService>();
+builder.Services.AddScoped<IncidenciaService>();
+builder.Services.AddScoped<VacacionesService>();
 
 var app = builder.Build();
 

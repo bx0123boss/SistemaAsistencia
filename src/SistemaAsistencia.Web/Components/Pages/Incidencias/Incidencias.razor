@@ -1,0 +1,180 @@
+@page "/incidencias"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
+@using SistemaAsistencia.Web.Services
+@inject IncidenciaService IncidenciaService
+@inject EmpleadoService EmpleadoService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Incidencias - Sistema de Asistencia</PageTitle>
+
+<h3 class="mb-3">Incidencias</h3>
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert @(_esError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+        @_mensaje
+        <button type="button" class="btn-close" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Registrar incidencia</div>
+    <div class="card-body">
+        <EditForm Model="_crearDto" OnValidSubmit="CrearAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Empleado</label>
+                    <InputSelect class="form-select" @bind-Value="_crearDto.EmpleadoId">
+                        <option value="0">-- Selecciona --</option>
+                        @foreach (var e in _empleados)
+                        {
+                            <option value="@e.Id">@e.NumeroEmpleado - @e.NombreCompleto</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Tipo de incidencia</label>
+                    <InputSelect class="form-select" @bind-Value="_crearDto.TipoIncidenciaId">
+                        @foreach (var t in _tipos)
+                        {
+                            <option value="@t.Id">@t.Nombre</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Inicio</label>
+                    <InputDate class="form-control" @bind-Value="_crearDto.FechaInicio" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Fin</label>
+                    <InputDate class="form-control" @bind-Value="_crearDto.FechaFin" />
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label">Motivo</label>
+                    <InputText class="form-control" @bind-Value="_crearDto.Motivo" />
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label">Observaciones</label>
+                    <InputText class="form-control" @bind-Value="_crearDto.Observaciones" />
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">Registrar</button>
+                </div>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <p class="text-muted">Cargando incidencias...</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Empleado</th>
+                    <th>Tipo</th>
+                    <th>Periodo</th>
+                    <th>Motivo</th>
+                    <th>Estado</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in _incidencias)
+                {
+                    <tr>
+                        <td>@item.NumeroEmpleado - @item.NombreEmpleado</td>
+                        <td>@item.TipoIncidencia</td>
+                        <td>@item.FechaInicio.ToString("yyyy-MM-dd") - @item.FechaFin.ToString("yyyy-MM-dd")</td>
+                        <td>@item.Motivo</td>
+                        <td><span class="badge @(item.Estado == "Autorizada" ? "bg-success" : item.Estado == "Rechazada" ? "bg-danger" : "bg-warning text-dark")">@item.Estado</span></td>
+                        <td class="text-end text-nowrap">
+                            @if (item.Estado == "Pendiente")
+                            {
+                                <button class="btn btn-sm btn-outline-success me-1" @onclick='() => CambiarEstadoAsync(item.Id, "Autorizada")'>Autorizar</button>
+                                <button class="btn btn-sm btn-outline-danger" @onclick='() => CambiarEstadoAsync(item.Id, "Rechazada")'>Rechazar</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<EmpleadoListadoDto> _empleados = new();
+    private List<TipoIncidencia> _tipos = new();
+    private List<IncidenciaListadoDto> _incidencias = new();
+    private IncidenciaCrearDto _crearDto = new();
+    private bool _cargando = true;
+    private string? _mensaje;
+    private bool _esError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _empleados = await EmpleadoService.ObtenerTodosAsync(null, true);
+        _tipos = await IncidenciaService.ObtenerTiposIncidenciaAsync();
+        _crearDto.EmpleadoId = _empleados.FirstOrDefault()?.Id ?? 0;
+        _crearDto.TipoIncidenciaId = _tipos.FirstOrDefault()?.Id ?? 0;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _incidencias = await IncidenciaService.ObtenerIncidenciasAsync();
+        _cargando = false;
+    }
+
+    private async Task<int?> ObtenerOperadorIdAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(rawId, out int uid) ? uid : null;
+    }
+
+    private async Task CrearAsync()
+    {
+        try
+        {
+            await IncidenciaService.CrearIncidenciaAsync(_crearDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Incidencia registrada.";
+            _esError = false;
+            _crearDto.Motivo = string.Empty;
+            _crearDto.Observaciones = null;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private async Task CambiarEstadoAsync(int id, string estado)
+    {
+        try
+        {
+            await IncidenciaService.CambiarEstadoIncidenciaAsync(id, estado, await ObtenerOperadorIdAsync());
+            _mensaje = $"Incidencia marcada como {estado}.";
+            _esError = false;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+}

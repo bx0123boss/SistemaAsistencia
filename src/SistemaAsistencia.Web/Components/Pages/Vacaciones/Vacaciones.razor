@@ -1,0 +1,203 @@
+@page "/vacaciones"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Services
+@inject VacacionesService VacacionesService
+@inject EmpleadoService EmpleadoService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Vacaciones - Sistema de Asistencia</PageTitle>
+
+<h3 class="mb-3">Vacaciones</h3>
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert @(_esError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+        @_mensaje
+        <button type="button" class="btn-close" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold">Nueva solicitud de vacaciones</div>
+            <div class="card-body">
+                <EditForm Model="_crearDto" OnValidSubmit="RegistrarAsync">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Empleado</label>
+                            <select class="form-select" value="@_crearDto.EmpleadoId" @onchange="OnEmpleadoChangedAsync">
+                                <option value="0">-- Selecciona --</option>
+                                @foreach (var e in _empleados)
+                                {
+                                    <option value="@e.Id">@e.NumeroEmpleado - @e.NombreCompleto</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Inicio</label>
+                            <InputDate class="form-control" @bind-Value="_crearDto.FechaInicio" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Fin</label>
+                            <InputDate class="form-control" @bind-Value="_crearDto.FechaFin" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Días solicitados</label>
+                            <InputNumber class="form-control" @bind-Value="_crearDto.DiasSolicitados" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Observaciones</label>
+                            <InputText class="form-control" @bind-Value="_crearDto.Observaciones" />
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary w-100">Solicitar</button>
+                        </div>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold">Saldo disponible (LFT)</div>
+            <div class="card-body">
+                @if (_saldo is null)
+                {
+                    <p class="text-muted mb-0">Selecciona un empleado para consultar su saldo.</p>
+                }
+                else
+                {
+                    <p class="mb-1"><strong>@_saldo.NombreEmpleado</strong></p>
+                    <p class="mb-1 small text-muted">Ingreso: @_saldo.FechaIngreso.ToString("yyyy-MM-dd") (@_saldo.AniosAntiguedad años cumplidos)</p>
+                    <div class="d-flex justify-content-between mt-3">
+                        <span>Correspondientes: <strong>@_saldo.DiasCorrespondientes</strong></span>
+                        <span>Disfrutados: <strong>@_saldo.DiasDisfrutados</strong></span>
+                        <span class="text-success">Disponibles: <strong>@_saldo.DiasDisponibles</strong></span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <p class="text-muted">Cargando solicitudes...</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Empleado</th>
+                    <th>Periodo</th>
+                    <th>Solicitados</th>
+                    <th>Autorizados</th>
+                    <th>Estado</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var v in _vacaciones)
+                {
+                    <tr>
+                        <td>@v.NumeroEmpleado - @v.NombreEmpleado</td>
+                        <td>@v.FechaInicio.ToString("yyyy-MM-dd") - @v.FechaFin.ToString("yyyy-MM-dd")</td>
+                        <td>@v.DiasSolicitados</td>
+                        <td>@(v.DiasAutorizados?.ToString() ?? "-")</td>
+                        <td><span class="badge @(v.Estado == "Autorizada" ? "bg-success" : v.Estado == "Rechazada" ? "bg-danger" : "bg-warning text-dark")">@v.Estado</span></td>
+                        <td class="text-end text-nowrap">
+                            @if (v.Estado == "Pendiente")
+                            {
+                                <button class="btn btn-sm btn-outline-success me-1" @onclick="() => ResolverAsync(v.Id, true, v.DiasSolicitados)">Autorizar</button>
+                                <button class="btn btn-sm btn-outline-danger" @onclick="() => ResolverAsync(v.Id, false, 0)">Rechazar</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<EmpleadoListadoDto> _empleados = new();
+    private List<VacacionListadoDto> _vacaciones = new();
+    private VacacionCrearDto _crearDto = new();
+    private SaldoVacacionesDto? _saldo;
+    private bool _cargando = true;
+    private string? _mensaje;
+    private bool _esError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _empleados = await EmpleadoService.ObtenerTodosAsync(null, true);
+        _crearDto.EmpleadoId = _empleados.FirstOrDefault()?.Id ?? 0;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _vacaciones = await VacacionesService.ObtenerVacacionesAsync();
+        if (_crearDto.EmpleadoId > 0)
+            _saldo = await VacacionesService.CalcularSaldoAsync(_crearDto.EmpleadoId);
+        _cargando = false;
+    }
+
+    private async Task OnEmpleadoChangedAsync(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int empId))
+        {
+            _crearDto.EmpleadoId = empId;
+            _saldo = empId > 0 ? await VacacionesService.CalcularSaldoAsync(empId) : null;
+        }
+    }
+
+    private async Task<int?> ObtenerOperadorIdAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(rawId, out int uid) ? uid : null;
+    }
+
+    private async Task RegistrarAsync()
+    {
+        try
+        {
+            await VacacionesService.RegistrarSolicitudAsync(_crearDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Solicitud de vacaciones registrada.";
+            _esError = false;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private async Task ResolverAsync(int id, bool autorizar, int dias)
+    {
+        try
+        {
+            await VacacionesService.AutorizarORechazarAsync(id, autorizar, dias, await ObtenerOperadorIdAsync());
+            _mensaje = autorizar ? "Vacaciones autorizadas." : "Vacaciones rechazadas.";
+            _esError = false;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+}

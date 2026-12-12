@@ -1,0 +1,185 @@
+@page "/permisos"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
+@using SistemaAsistencia.Web.Services
+@inject IncidenciaService IncidenciaService
+@inject EmpleadoService EmpleadoService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Permisos - Sistema de Asistencia</PageTitle>
+
+<h3 class="mb-3">Permisos</h3>
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert @(_esError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+        @_mensaje
+        <button type="button" class="btn-close" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Registrar permiso</div>
+    <div class="card-body">
+        <EditForm Model="_crearDto" OnValidSubmit="CrearAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Empleado</label>
+                    <InputSelect class="form-select" @bind-Value="_crearDto.EmpleadoId">
+                        <option value="0">-- Selecciona --</option>
+                        @foreach (var e in _empleados)
+                        {
+                            <option value="@e.Id">@e.NumeroEmpleado - @e.NombreCompleto</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Tipo de permiso</label>
+                    <InputSelect class="form-select" @bind-Value="_crearDto.TipoPermisoId">
+                        @foreach (var t in _tipos)
+                        {
+                            <option value="@t.Id">@t.Nombre</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Inicio</label>
+                    <InputDate class="form-control" @bind-Value="_crearDto.FechaInicio" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Fin</label>
+                    <InputDate class="form-control" @bind-Value="_crearDto.FechaFin" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Hora inicio (opc.)</label>
+                    <InputText class="form-control" @bind-Value="_crearDto.HoraInicioTexto" placeholder="HH:mm" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Hora fin (opc.)</label>
+                    <InputText class="form-control" @bind-Value="_crearDto.HoraFinTexto" placeholder="HH:mm" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Motivo</label>
+                    <InputText class="form-control" @bind-Value="_crearDto.Motivo" />
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">Registrar</button>
+                </div>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <p class="text-muted">Cargando permisos...</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Empleado</th>
+                    <th>Tipo</th>
+                    <th>Periodo</th>
+                    <th>Horario parcial</th>
+                    <th>Motivo</th>
+                    <th>Estado</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in _permisos)
+                {
+                    <tr>
+                        <td>@p.NumeroEmpleado - @p.NombreEmpleado</td>
+                        <td>@p.TipoPermiso</td>
+                        <td>@p.FechaInicio.ToString("yyyy-MM-dd") - @p.FechaFin.ToString("yyyy-MM-dd")</td>
+                        <td>@(p.HoraInicio.HasValue ? $"{p.HoraInicio:hh\\:mm} - {p.HoraFin:hh\\:mm}" : "Día completo")</td>
+                        <td>@p.Motivo</td>
+                        <td><span class="badge @(p.Estado == "Autorizado" ? "bg-success" : p.Estado == "Rechazado" ? "bg-danger" : "bg-warning text-dark")">@p.Estado</span></td>
+                        <td class="text-end text-nowrap">
+                            @if (p.Estado == "Pendiente")
+                            {
+                                <button class="btn btn-sm btn-outline-success me-1" @onclick='() => CambiarEstadoAsync(p.Id, "Autorizado")'>Autorizar</button>
+                                <button class="btn btn-sm btn-outline-danger" @onclick='() => CambiarEstadoAsync(p.Id, "Rechazado")'>Rechazar</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<EmpleadoListadoDto> _empleados = new();
+    private List<TipoPermiso> _tipos = new();
+    private List<PermisoListadoDto> _permisos = new();
+    private PermisoCrearDto _crearDto = new();
+    private bool _cargando = true;
+    private string? _mensaje;
+    private bool _esError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _empleados = await EmpleadoService.ObtenerTodosAsync(null, true);
+        _tipos = await IncidenciaService.ObtenerTiposPermisoAsync();
+        _crearDto.EmpleadoId = _empleados.FirstOrDefault()?.Id ?? 0;
+        _crearDto.TipoPermisoId = _tipos.FirstOrDefault()?.Id ?? 0;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _permisos = await IncidenciaService.ObtenerPermisosAsync();
+        _cargando = false;
+    }
+
+    private async Task<int?> ObtenerOperadorIdAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(rawId, out int uid) ? uid : null;
+    }
+
+    private async Task CrearAsync()
+    {
+        try
+        {
+            await IncidenciaService.CrearPermisoAsync(_crearDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Permiso registrado.";
+            _esError = false;
+            _crearDto.Motivo = string.Empty;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private async Task CambiarEstadoAsync(int id, string estado)
+    {
+        try
+        {
+            await IncidenciaService.CambiarEstadoPermisoAsync(id, estado, await ObtenerOperadorIdAsync());
+            _mensaje = $"Permiso marcado como {estado}.";
+            _esError = false;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+}

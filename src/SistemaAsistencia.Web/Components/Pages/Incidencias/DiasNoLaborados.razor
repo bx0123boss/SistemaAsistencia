@@ -1,0 +1,126 @@
+@page "/dias-no-laborados"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
+@using SistemaAsistencia.Web.Services
+@inject IncidenciaService IncidenciaService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Días no laborados - Sistema de Asistencia</PageTitle>
+
+<h3 class="mb-3">Días no laborados</h3>
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert @(_esError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+        @_mensaje
+        <button type="button" class="btn-close" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Agregar o actualizar día no laborado</div>
+    <div class="card-body">
+        <EditForm Model="_dto" OnValidSubmit="GuardarAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+            <div class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label">Fecha</label>
+                    <InputDate class="form-control" @bind-Value="_dto.Fecha" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Nombre</label>
+                    <InputText class="form-control" @bind-Value="_dto.Nombre" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Tipo</label>
+                    <InputSelect class="form-select" @bind-Value="_dto.Tipo">
+                        <option value="DescansoObligatorio">Descanso obligatorio (Ley)</option>
+                        <option value="Empresa">Día otorgado por la empresa</option>
+                    </InputSelect>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-check mb-2">
+                        <InputCheckbox class="form-check-input" @bind-Value="_dto.Activo" id="chkDnlAct" />
+                        <label class="form-check-label" for="chkDnlAct">Activo</label>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">Guardar</button>
+                </div>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <p class="text-muted">Cargando...</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Nombre</th>
+                    <th>Tipo</th>
+                    <th>Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in _dias)
+                {
+                    <tr>
+                        <td>@d.Fecha.ToString("yyyy-MM-dd")</td>
+                        <td>@d.Nombre</td>
+                        <td>@(d.Tipo == "DescansoObligatorio" ? "Descanso obligatorio" : "Otorgado por empresa")</td>
+                        <td><span class="badge @(d.Activo ? "bg-success" : "bg-secondary")">@(d.Activo ? "Activo" : "Inactivo")</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<DiaNoLaborado> _dias = new();
+    private DiaNoLaboradoGuardarDto _dto = new();
+    private bool _cargando = true;
+    private string? _mensaje;
+    private bool _esError;
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _dias = await IncidenciaService.ObtenerDiasNoLaboradosAsync();
+        _cargando = false;
+    }
+
+    private async Task GuardarAsync()
+    {
+        try
+        {
+            var state = await AuthStateProvider.GetAuthenticationStateAsync();
+            string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            int? operadorId = int.TryParse(rawId, out int uid) ? uid : null;
+
+            await IncidenciaService.GuardarDiaNoLaboradoAsync(_dto, operadorId);
+            _mensaje = "Día no laborado guardado.";
+            _esError = false;
+            _dto.Nombre = string.Empty;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+}

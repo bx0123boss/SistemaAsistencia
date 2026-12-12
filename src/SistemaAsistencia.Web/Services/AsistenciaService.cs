@@ -378,6 +378,7 @@ public class AsistenciaService
         var eventos = await ObtenerEventosEfectivosDiaAsync(con, tx, empleadoId, dia);
 
         var resumen = EvaluarAsistenciaDia(dia, horario, eventos);
+        await AplicarJustificacionesYDescansosAsync(con, tx, empleadoId, dia, eventos.Count > 0, resumen);
 
         const string sqlUpsert = @"
             IF EXISTS (SELECT 1 FROM dbo.AsistenciaDiaria WHERE EmpleadoId = @EmpleadoId AND Fecha = @Fecha)
@@ -420,6 +421,118 @@ public class AsistenciaService
         cmd.Parameters.AddWithValue("@EstadoAsistencia", resumen.EstadoAsistencia);
         cmd.Parameters.AddWithValue("@Observaciones", (object?)resumen.Observaciones ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync();
+    }
+
+    private static async Task AplicarJustificacionesYDescansosAsync(
+        SqlConnection con,
+        SqlTransaction tx,
+        int empleadoId,
+        DateTime dia,
+        bool tieneMarcaciones,
+        AsistenciaDiaria resumen)
+    {
+        // 1. Días no laborados (Descanso obligatorio / Empresa)
+        const string sqlDiaNoLab = @"
+            SELECT TOP (1) Nombre, Tipo
+            FROM dbo.DiasNoLaborados
+            WHERE Fecha = @Dia AND Activo = 1;";
+
+        await using (var cmd = new SqlCommand(sqlDiaNoLab, con, tx))
+        {
+            cmd.Parameters.AddWithValue("@Dia", dia);
+            await using var reader = await cmd.ExecuteReaderAsync();
+            if (await reader.ReadAsync())
+            {
+                string nombreDia = reader.GetString(0);
+                string tipoDia = reader.GetString(1);
+                if (!tieneMarcaciones)
+                {
+                    resumen.EstadoAsistencia = tipoDia == "DescansoObligatorio" ? "DescansoObligatorio" : "DiaEmpresa";
+                    resumen.Observaciones = nombreDia;
+                    return;
+                }
+
+                resumen.Observaciones = string.IsNullOrWhiteSpace(resumen.Observaciones)
+                    ? $"Laborado en {nombreDia} ({tipoDia})."
+                    : $"{resumen.Observaciones} Laborado en {nombreDia}.";
+                return;
+            }
+        }
+
+        if (tieneMarcaciones)
+            return;
+
+        // 2. Vacaciones autorizadas
+        const string sqlVac = @"
+            SELECT TOP (1) Id
+            FROM dbo.Vacaciones
+            WHERE EmpleadoId = @EmpleadoId
+              AND Estado = N'Autorizada'
+              AND @Dia BETWEEN FechaInicio AND FechaFin;";
+
+        await using (var cmd = new SqlCommand(sqlVac, con, tx))
+        {
+            cmd.Parameters.AddWithValue("@EmpleadoId", empleadoId);
+            cmd.Parameters.AddWithValue("@Dia", dia);
+            if (await cmd.ExecuteScalarAsync() is not null)
+            {
+                resumen.EstadoAsistencia = "Vacaciones";
+                resumen.Observaciones = "Periodo vacacional autorizado.";
+                return;
+            }
+        }
+
+        // 3. Permisos autorizados
+        const string sqlPerm = @"
+            SELECT TOP (1) tp.Nombre, tp.ConGoce
+            FROM dbo.Permisos p
+            INNER JOIN dbo.TiposPermiso tp ON tp.Id = p.TipoPermisoId
+            WHERE p.EmpleadoId = @EmpleadoId
+              AND p.Estado = N'Autorizado'
+              AND @Dia BETWEEN p.FechaInicio AND p.FechaFin
+            ORDER BY p.Id DESC;";
+
+        await using (var cmd = new SqlCommand(sqlPerm, con, tx))
+        {
+            cmd.Parameters.AddWithValue("@EmpleadoId", empleadoId);
+            cmd.Parameters.AddWithValue("@Dia", dia);
+            await using var reader = await cmd.ExecuteReaderAsync();
+            if (await reader.ReadAsync())
+            {
+                string nombrePermiso = reader.GetString(0);
+                bool conGoce = reader.GetBoolean(1);
+                resumen.EstadoAsistencia = conGoce ? "PermisoConGoce" : "PermisoSinGoce";
+                resumen.Observaciones = nombrePermiso;
+                return;
+            }
+        }
+
+        // 4. Incidencias autorizadas que justifican asistencia
+        const string sqlInc = @"
+            SELECT TOP (1) ti.Nombre, ti.AfectaAsistencia
+            FROM dbo.Incidencias i
+            INNER JOIN dbo.TiposIncidencia ti ON ti.Id = i.TipoIncidenciaId
+            WHERE i.EmpleadoId = @EmpleadoId
+              AND i.Estado = N'Autorizada'
+              AND @Dia BETWEEN i.FechaInicio AND i.FechaFin
+            ORDER BY i.Id DESC;";
+
+        await using (var cmd = new SqlCommand(sqlInc, con, tx))
+        {
+            cmd.Parameters.AddWithValue("@EmpleadoId", empleadoId);
+            cmd.Parameters.AddWithValue("@Dia", dia);
+            await using var reader = await cmd.ExecuteReaderAsync();
+            if (await reader.ReadAsync())
+            {
+                string tipoInc = reader.GetString(0);
+                bool afectaAsistencia = reader.GetBoolean(1);
+                if (!afectaAsistencia)
+                {
+                    resumen.EstadoAsistencia = "Justificada";
+                    resumen.Observaciones = $"Incidencia autorizada: {tipoInc}.";
+                }
+            }
+        }
     }
 
     private static async Task<HorarioDia?> ObtenerHorarioProgramadoAsync(
