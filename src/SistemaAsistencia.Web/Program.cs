@@ -30,6 +30,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UsuarioService>();
 builder.Services.AddScoped<EmpleadoService>();
 builder.Services.AddScoped<HorarioService>();
+builder.Services.AddScoped<AsistenciaService>();
 
 var app = builder.Build();
 

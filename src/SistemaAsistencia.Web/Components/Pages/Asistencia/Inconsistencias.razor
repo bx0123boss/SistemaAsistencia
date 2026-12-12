@@ -1,0 +1,115 @@
+@page "/asistencia/inconsistencias"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
+@rendermode InteractiveServer
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
+@using SistemaAsistencia.Web.Services
+@inject AsistenciaService AsistenciaService
+
+<PageTitle>Inconsistencias y Correcciones</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Inconsistencias y correcciones</h3>
+    <div class="d-flex gap-2 align-items-center">
+        <input type="date" class="form-control" @bind="_fecha" />
+        <button class="btn btn-outline-primary" @onclick="CargarAsync">Consultar</button>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <p class="text-muted">Cargando...</p>
+}
+else
+{
+    <h5 class="mb-2">Jornadas inconsistentes o incompletas (@_fecha.ToString("yyyy-MM-dd"))</h5>
+    @if (_inconsistencias.Count == 0)
+    {
+        <div class="alert alert-success mb-4">No hay inconsistencias ni jornadas incompletas en esta fecha.</div>
+    }
+    else
+    {
+        <div class="table-responsive mb-4">
+            <table class="table table-sm table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Empleado</th>
+                        <th>Estado</th>
+                        <th>Entrada</th>
+                        <th>Sal. Comer</th>
+                        <th>Ent. Comer</th>
+                        <th>Salida</th>
+                        <th>Observaciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _inconsistencias)
+                    {
+                        <tr>
+                            <td>@item.NumeroEmpleado - @item.NombreEmpleado</td>
+                            <td><span class="badge bg-danger">@item.EstadoAsistencia</span></td>
+                            <td>@(item.HoraEntrada?.ToString(@"hh\:mm") ?? "-")</td>
+                            <td>@(item.HoraSalidaComida?.ToString(@"hh\:mm") ?? "-")</td>
+                            <td>@(item.HoraEntradaComida?.ToString(@"hh\:mm") ?? "-")</td>
+                            <td>@(item.HoraSalida?.ToString(@"hh\:mm") ?? "-")</td>
+                            <td>@(item.Observaciones ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <h5 class="mb-2">Historial de correcciones</h5>
+    @if (_correcciones.Count == 0)
+    {
+        <div class="alert alert-secondary">No se han registrado correcciones para esta fecha.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Empleado</th>
+                        <th>Original</th>
+                        <th>Corregido</th>
+                        <th>Motivo</th>
+                        <th>Usuario</th>
+                        <th>Fecha registro</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in _correcciones)
+                    {
+                        <tr>
+                            <td>@c.NumeroEmpleado - @c.NombreEmpleado</td>
+                            <td>@c.FechaHoraOriginal.ToString("yyyy-MM-dd HH:mm") (@TipoEventoAsistencia.Etiqueta(c.TipoEventoOriginal))</td>
+                            <td>@c.FechaHoraCorregida.ToString("yyyy-MM-dd HH:mm") (@TipoEventoAsistencia.Etiqueta(c.TipoEventoCorregido))</td>
+                            <td>@c.Motivo</td>
+                            <td>@(c.UsuarioNombre ?? "-")</td>
+                            <td>@c.FechaRegistro.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private DateTime _fecha = DateTime.Today;
+    private List<AsistenciaDiariaDto> _inconsistencias = new();
+    private List<CorreccionAsistenciaListadoDto> _correcciones = new();
+    private bool _cargando = true;
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _inconsistencias = await AsistenciaService.ObtenerAsistenciaDiariaAsync(_fecha, null, true);
+        _correcciones = await AsistenciaService.ObtenerCorreccionesPorFechaAsync(_fecha);
+        _cargando = false;
+    }
+}

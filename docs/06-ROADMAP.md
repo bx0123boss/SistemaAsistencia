@@ -24,9 +24,9 @@ El desarrollo se ejecutará por fases incrementales. Cada fase deberá compilar,
 - [x] `HorarioService` y pantallas de configuración de horarios fijos y asignaciones con vigencia.
 
 ## Fase 3 - Asistencia Manual
-- [ ] Tablas `EventosAsistencia`, `CorreccionesAsistencia`, `AsistenciaDiaria`.
-- [ ] `AsistenciaService`: registro de los 4 eventos, validaciones de orden/duplicados, correcciones auditadas y recálculo de `AsistenciaDiaria`.
-- [ ] Pantallas de registro manual, consulta diaria, inconsistencias y correcciones.
+- [x] Tablas `EventosAsistencia`, `CorreccionesAsistencia`, `AsistenciaDiaria`.
+- [x] `AsistenciaService`: registro de los 4 eventos, validaciones de orden/duplicados, correcciones auditadas y recálculo de `AsistenciaDiaria`.
+- [x] Pantallas de registro manual, consulta diaria, inconsistencias y correcciones.
 
 ## Fase 4 - Incidencias, Permisos, Días No Laborados y Vacaciones
 - [ ] Tablas `TiposIncidencia`, `Incidencias`, `TiposPermiso`, `Permisos`, `DiasNoLaborados`, `Vacaciones`.

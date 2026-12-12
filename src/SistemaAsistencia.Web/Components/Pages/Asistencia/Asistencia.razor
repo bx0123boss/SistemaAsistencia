@@ -1,0 +1,314 @@
+@page "/asistencia"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
+@using SistemaAsistencia.Web.Services
+@inject AsistenciaService AsistenciaService
+@inject EmpleadoService EmpleadoService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Asistencia - Sistema de Asistencia</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Control de asistencia manual</h3>
+    <div class="d-flex gap-2 align-items-center">
+        <input type="date" class="form-control" @bind="_fechaConsulta" />
+        <button class="btn btn-outline-primary text-nowrap" @onclick="CargarDatosAsync">Consultar</button>
+        <button class="btn btn-outline-secondary text-nowrap" @onclick="RecalcularTodosAsync">Recalcular día</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert @(_esError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+        @_mensaje
+        <button type="button" class="btn-close" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Registrar marcación manual</div>
+    <div class="card-body">
+        <EditForm Model="_registroDto" OnValidSubmit="RegistrarEventoAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label">Empleado</label>
+                    <InputSelect class="form-select" @bind-Value="_registroDto.EmpleadoId">
+                        <option value="0">-- Selecciona un empleado --</option>
+                        @foreach (var e in _empleados)
+                        {
+                            <option value="@e.Id">@e.NumeroEmpleado - @e.NombreCompleto</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Fecha</label>
+                    <InputDate class="form-control" @bind-Value="_registroDto.Fecha" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Hora (HH:mm)</label>
+                    <InputText class="form-control" @bind-Value="_registroDto.HoraTexto" placeholder="09:00" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Tipo de evento</label>
+                    <InputSelect class="form-select" @bind-Value="_registroDto.TipoEvento">
+                        @foreach (var t in TipoEventoAsistencia.Todos)
+                        {
+                            <option value="@t">@TipoEventoAsistencia.Etiqueta(t)</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">Registrar</button>
+                </div>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+<h5 class="mb-2">Resumen diario (@_fechaConsulta.ToString("yyyy-MM-dd"))</h5>
+@if (_cargando)
+{
+    <p class="text-muted">Cargando...</p>
+}
+else if (_asistenciaDiaria.Count == 0)
+{
+    <div class="alert alert-info">Sin resumen calculado para esta fecha. Registra marcaciones o presiona "Recalcular día".</div>
+}
+else
+{
+    <div class="table-responsive mb-4">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Empleado</th>
+                    <th>Entrada</th>
+                    <th>Sal. Comer</th>
+                    <th>Ent. Comer</th>
+                    <th>Salida</th>
+                    <th>Retardo (min)</th>
+                    <th>Trabajados (min)</th>
+                    <th>Extra (min)</th>
+                    <th>Estado</th>
+                    <th>Observaciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in _asistenciaDiaria)
+                {
+                    <tr>
+                        <td>@a.NumeroEmpleado - @a.NombreEmpleado</td>
+                        <td>@(a.HoraEntrada?.ToString(@"hh\:mm") ?? "-")</td>
+                        <td>@(a.HoraSalidaComida?.ToString(@"hh\:mm") ?? "-")</td>
+                        <td>@(a.HoraEntradaComida?.ToString(@"hh\:mm") ?? "-")</td>
+                        <td>@(a.HoraSalida?.ToString(@"hh\:mm") ?? "-")</td>
+                        <td>@a.MinutosRetardo</td>
+                        <td>@a.MinutosTrabajados</td>
+                        <td>@a.MinutosExtra</td>
+                        <td>
+                            <span class="badge @ClaseBadgeEstado(a.EstadoAsistencia)">@a.EstadoAsistencia</span>
+                        </td>
+                        <td class="small">@(a.Observaciones ?? "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<h5 class="mb-2">Marcaciones del día</h5>
+@if (_eventos.Count == 0 && !_cargando)
+{
+    <div class="alert alert-secondary">No hay marcaciones registradas en esta fecha.</div>
+}
+else if (!_cargando)
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Empleado</th>
+                    <th>Hora efectiva</th>
+                    <th>Tipo efectivo</th>
+                    <th>Origen</th>
+                    <th>Original</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ev in _eventos)
+                {
+                    <tr>
+                        <td>@ev.NumeroEmpleado - @ev.NombreEmpleado</td>
+                        <td>@ev.FechaHoraEfectiva.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@TipoEventoAsistencia.Etiqueta(ev.TipoEventoEfectivo)</td>
+                        <td>@ev.Origen</td>
+                        <td class="small text-muted">
+                            @(ev.FueCorregido
+                                ? $"{ev.FechaHoraOriginal:HH:mm} ({TipoEventoAsistencia.Etiqueta(ev.TipoEventoOriginal)})"
+                                : "Sin cambios")
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-warning" @onclick="() => AbrirCorreccion(ev)">Corregir</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (_mostrarCorreccion)
+{
+    <div class="card mt-4 border-warning shadow-sm">
+        <div class="card-header bg-warning-subtle fw-semibold">Corregir marcación #@_corregirDto.EventoAsistenciaId</div>
+        <div class="card-body">
+            <EditForm Model="_corregirDto" OnValidSubmit="GuardarCorreccionAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">Fecha corregida</label>
+                        <InputDate class="form-control" @bind-Value="_corregirDto.FechaCorregida" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Hora (HH:mm)</label>
+                        <InputText class="form-control" @bind-Value="_corregirDto.HoraCorregidaTexto" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Tipo de evento</label>
+                        <InputSelect class="form-select" @bind-Value="_corregirDto.TipoEventoCorregido">
+                            @foreach (var t in TipoEventoAsistencia.Todos)
+                            {
+                                <option value="@t">@TipoEventoAsistencia.Etiqueta(t)</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Motivo de la corrección</label>
+                        <InputText class="form-control" @bind-Value="_corregirDto.Motivo" />
+                    </div>
+                </div>
+                <div class="mt-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-warning">Guardar corrección</button>
+                    <button type="button" class="btn btn-secondary" @onclick="() => _mostrarCorreccion = false">Cancelar</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    private DateTime _fechaConsulta = DateTime.Today;
+    private List<EmpleadoListadoDto> _empleados = new();
+    private List<AsistenciaDiariaDto> _asistenciaDiaria = new();
+    private List<EventoAsistenciaDto> _eventos = new();
+    private RegistrarEventoAsistenciaDto _registroDto = new();
+    private CorregirEventoAsistenciaDto _corregirDto = new();
+
+    private bool _cargando = true;
+    private bool _mostrarCorreccion;
+    private string? _mensaje;
+    private bool _esError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _empleados = await EmpleadoService.ObtenerTodosAsync(null, true);
+        _registroDto.EmpleadoId = _empleados.FirstOrDefault()?.Id ?? 0;
+        await CargarDatosAsync();
+    }
+
+    private async Task CargarDatosAsync()
+    {
+        _cargando = true;
+        _asistenciaDiaria = await AsistenciaService.ObtenerAsistenciaDiariaAsync(_fechaConsulta);
+        _eventos = await AsistenciaService.ObtenerEventosPorFechaAsync(_fechaConsulta);
+        _cargando = false;
+    }
+
+    private async Task<int?> ObtenerOperadorIdAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(rawId, out int uid) ? uid : null;
+    }
+
+    private async Task RegistrarEventoAsync()
+    {
+        try
+        {
+            await AsistenciaService.RegistrarEventoAsync(_registroDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Marcación registrada y asistencia recalculada.";
+            _esError = false;
+            _fechaConsulta = _registroDto.Fecha.Date;
+            await CargarDatosAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private async Task RecalcularTodosAsync()
+    {
+        try
+        {
+            await AsistenciaService.RecalcularDiaTodosAsync(_fechaConsulta);
+            _mensaje = $"Asistencia recalculada para el {_fechaConsulta:yyyy-MM-dd}.";
+            _esError = false;
+            await CargarDatosAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private void AbrirCorreccion(EventoAsistenciaDto ev)
+    {
+        _corregirDto = new CorregirEventoAsistenciaDto
+        {
+            EventoAsistenciaId = ev.Id,
+            EmpleadoId = ev.EmpleadoId,
+            FechaCorregida = ev.FechaHoraEfectiva.Date,
+            HoraCorregidaTexto = ev.FechaHoraEfectiva.ToString("HH:mm"),
+            TipoEventoCorregido = ev.TipoEventoEfectivo
+        };
+        _mostrarCorreccion = true;
+        _mensaje = null;
+    }
+
+    private async Task GuardarCorreccionAsync()
+    {
+        try
+        {
+            await AsistenciaService.CorregirEventoAsync(_corregirDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Corrección registrada y asistencia recalculada.";
+            _esError = false;
+            _mostrarCorreccion = false;
+            await CargarDatosAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private static string ClaseBadgeEstado(string estado) => estado switch
+    {
+        "Asistencia" => "bg-success",
+        "Retardo" => "bg-warning text-dark",
+        "Descanso" => "bg-info text-dark",
+        "Falta" => "bg-danger",
+        "Inconsistente" => "bg-danger",
+        "Incompleta" => "bg-secondary",
+        _ => "bg-secondary"
+    };
+}

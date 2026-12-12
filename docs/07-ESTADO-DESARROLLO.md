@@ -1,7 +1,7 @@
 # 07 - Estado del desarrollo
 
 **Última actualización:** 2026-12-12  
-**Fase actual:** Fase 2 completada - Listo para Fase 3 (Asistencia Manual)
+**Fase actual:** Fase 3 completada - Listo para Fase 4 (Incidencias, Permisos, Días No Laborados y Vacaciones)
 
 ---
 
@@ -25,7 +25,7 @@ El proyecto se encuentra en etapa de definición y arranque técnico. La arquite
 | Seguridad y Auditoría | Listo (`01_Seguridad_Y_Auditoria.sql`) | Listo (`AuthService`, `UsuarioService`, `AuditoriaService`) | Listo (`Login`, `Usuarios`, `Auditoria`) | Completado |
 | Empleados y Sueldos | Listo (`02_Empleados_Y_Horarios.sql`) | Listo (`EmpleadoService`) | Listo (`Empleados`, `EmpleadoDetalle`) | Completado |
 | Horarios y Asignaciones | Listo (`02_Empleados_Y_Horarios.sql`) | Listo (`HorarioService`) | Listo (`Horarios`, `EmpleadoDetalle`) | Completado |
-| Asistencia Manual | Pendiente | Pendiente | Pendiente | No iniciado |
+| Asistencia Manual | Listo (`03_Asistencia.sql`) | Listo (`AsistenciaService`) | Listo (`Asistencia`, `Inconsistencias`) | Completado |
 | Incidencias / Permisos / Días no laborados | Pendiente | Pendiente | Pendiente | No iniciado |
 | Vacaciones | Pendiente | Pendiente | Pendiente | No iniciado |
 | Horas Extras | Pendiente | Pendiente | Pendiente | No iniciado |
@@ -35,8 +35,8 @@ El proyecto se encuentra en etapa de definición y arranque técnico. La arquite
 
 ## 4. Próximos pasos inmediatos
 
-1. Crear los scripts SQL de la **Fase 3 (Asistencia Manual)** dentro de `Database/Tables/` (`EventosAsistencia`, `CorreccionesAsistencia`, `AsistenciaDiaria`).
-2. Implementar `AsistenciaService` (registro de los 4 eventos, validaciones de orden/duplicados, correcciones auditadas y cálculo de `AsistenciaDiaria`) y sus pantallas Blazor.
+1. Crear los scripts SQL de la **Fase 4 (Incidencias, Permisos, Días No Laborados y Vacaciones)** dentro de `Database/Tables/`.
+2. Implementar `IncidenciaService` y `VacacionesService` junto con su integración en el cálculo de `AsistenciaDiaria` y pantallas Blazor.
 3. Registrar el avance en este archivo después de cada implementación verificada.
 
 ## 5. Reglas pendientes de validar antes de Fase 5
