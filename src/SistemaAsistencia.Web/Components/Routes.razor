@@ -1,6 +1,21 @@
 ﻿<Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                @if (context.User.Identity?.IsAuthenticated != true)
+                {
+                    <div class="alert alert-warning mt-3">
+                        Debes <a href="/login">iniciar sesión</a> para acceder a esta sección.
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-danger mt-3">
+                        No tienes permisos suficientes para acceder a esta página.
+                    </div>
+                }
+            </NotAuthorized>
+        </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>

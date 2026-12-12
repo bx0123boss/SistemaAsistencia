@@ -9,13 +9,13 @@ El desarrollo se ejecutará por fases incrementales. Cada fase deberá compilar,
 ## Fase 0 - Base técnica y documentación
 - [x] Estructura inicial de solución (`src/SistemaAsistencia.Web`, `Database/`, `test/`, `docs/`).
 - [x] Documentación inicial (`00` a `07`, `AGENTS.md`, `README.md`).
-- [ ] Configurar `Data/Conexion.cs`, `appsettings.json` y registro base de Services en `Program.cs`.
-- [ ] Crear scripts base de creación de base de datos en `Database/`.
+- [x] Configurar `Data/Conexion.cs`, `appsettings.json` y registro base de Services en `Program.cs`.
+- [x] Crear scripts base de creación de base de datos en `Database/`.
 
 ## Fase 1 - Seguridad y Auditoría
-- [ ] Tablas `Usuarios`, `Roles`, `UsuarioRoles`, `PermisosSistema`, `RolPermisos`, `Auditoria`.
-- [ ] Autenticación en Blazor Interactive Server.
-- [ ] `AuditoriaService` reutilizable para registrar cambios sensibles.
+- [x] Tablas `Usuarios`, `Roles`, `UsuarioRoles`, `PermisosSistema`, `RolPermisos`, `Auditoria`.
+- [x] Autenticación en Blazor Interactive Server.
+- [x] `AuditoriaService` reutilizable para registrar cambios sensibles.
 
 ## Fase 2 - Empleados y Horarios
 - [ ] Tablas `Empleados`, `TiposSueldo`, `HistorialSueldos`, `ConfiguracionEmpleados`.

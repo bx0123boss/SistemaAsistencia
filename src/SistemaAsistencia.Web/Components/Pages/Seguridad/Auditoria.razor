@@ -1,0 +1,92 @@
+@page "/seguridad/auditoria"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos")]
+@rendermode InteractiveServer
+@using SistemaAsistencia.Web.Models
+@using SistemaAsistencia.Web.Services
+@inject AuditoriaService AuditoriaService
+
+<PageTitle>Auditoría - Seguridad</PageTitle>
+
+<h3 class="mb-3">Bitácora de auditoría</h3>
+
+<div class="row g-2 mb-3 align-items-end">
+    <div class="col-md-4">
+        <label class="form-label">Tabla afectada</label>
+        <input class="form-control" @bind="_filtroTabla" placeholder="Ej. Usuarios" />
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Acción</label>
+        <input class="form-control" @bind="_filtroAccion" placeholder="Ej. LOGIN, CREAR, ACTUALIZAR" />
+    </div>
+    <div class="col-md-4 d-flex gap-2">
+        <button class="btn btn-primary" @onclick="ConsultarAsync">Filtrar</button>
+        <button class="btn btn-outline-secondary" @onclick="LimpiarAsync">Limpiar</button>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <p class="text-muted">Cargando registros...</p>
+}
+else if (_registros.Count == 0)
+{
+    <div class="alert alert-info">No se encontraron registros de auditoría con los filtros indicados.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Fecha (Local)</th>
+                    <th>Usuario</th>
+                    <th>Tabla</th>
+                    <th>Registro</th>
+                    <th>Acción</th>
+                    <th>Valores anteriores</th>
+                    <th>Valores nuevos</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in _registros)
+                {
+                    <tr>
+                        <td>@item.Fecha.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@(item.NombreUsuario ?? "-")</td>
+                        <td>@item.TablaAfectada</td>
+                        <td>@(item.RegistroId ?? "-")</td>
+                        <td><span class="badge bg-secondary">@item.Accion</span></td>
+                        <td class="small text-break">@(item.ValoresAnteriores ?? "-")</td>
+                        <td class="small text-break">@(item.ValoresNuevos ?? "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<AuditoriaRegistro> _registros = new();
+    private string? _filtroTabla;
+    private string? _filtroAccion;
+    private bool _cargando = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ConsultarAsync();
+    }
+
+    private async Task ConsultarAsync()
+    {
+        _cargando = true;
+        _registros = await AuditoriaService.ConsultarAsync(_filtroTabla, _filtroAccion, 100);
+        _cargando = false;
+    }
+
+    private async Task LimpiarAsync()
+    {
+        _filtroTabla = null;
+        _filtroAccion = null;
+        await ConsultarAsync();
+    }
+}

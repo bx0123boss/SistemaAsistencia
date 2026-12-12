@@ -1,7 +1,7 @@
 # 07 - Estado del desarrollo
 
 **Última actualización:** 2026-12-12  
-**Fase actual:** Fase 0 - Base técnica y documentación
+**Fase actual:** Fase 1 completada - Listo para Fase 2 (Empleados y Horarios)
 
 ---
 
@@ -21,8 +21,8 @@ El proyecto se encuentra en etapa de definición y arranque técnico. La arquite
 
 | Módulo | Base de datos | Service | UI Blazor | Estado |
 | :--- | :---: | :---: | :---: | :--- |
-| Base técnica (`Conexion.cs`, DI) | Pendiente | Pendiente | Pendiente | En preparación |
-| Seguridad y Auditoría | Pendiente | Pendiente | Pendiente | No iniciado |
+| Base técnica (`Conexion.cs`, DI) | Lista (`SistemaAsistenciaDB` limpia) | Listo (`Data/Conexion.cs`) | N/A | Completado |
+| Seguridad y Auditoría | Listo (`01_Seguridad_Y_Auditoria.sql`) | Listo (`AuthService`, `UsuarioService`, `AuditoriaService`) | Listo (`Login`, `Usuarios`, `Auditoria`) | Completado |
 | Empleados y Sueldos | Pendiente | Pendiente | Pendiente | No iniciado |
 | Horarios y Asignaciones | Pendiente | Pendiente | Pendiente | No iniciado |
 | Asistencia Manual | Pendiente | Pendiente | Pendiente | No iniciado |
@@ -35,10 +35,9 @@ El proyecto se encuentra en etapa de definición y arranque técnico. La arquite
 
 ## 4. Próximos pasos inmediatos
 
-1. Aplicar los ajustes menores de consistencia en `AGENTS.md`, `00`, `01`, `02` y `04`.
-2. Configurar `Data/Conexion.cs` y cadena de conexión `SQL` en `appsettings.json`.
-3. Crear los scripts SQL iniciales de la **Fase 1 (Seguridad y Auditoría)** o **Fase 2 (Empleados y Horarios)** dentro de `Database/Tables/`.
-4. Registrar el avance en este archivo después de cada implementación verificada.
+1. Crear los scripts SQL de la **Fase 2 (Empleados y Horarios)** dentro de `Database/Tables/` (`Empleados`, `TiposSueldo`, `HistorialSueldos`, `ConfiguracionEmpleados`, `Horarios`, `HorariosDias`, `AsignacionesHorario`).
+2. Implementar `EmpleadoService` y `HorarioService` junto con sus modelos, DTOs y pantallas Blazor.
+3. Registrar el avance en este archivo después de cada implementación verificada.
 
 ## 5. Reglas pendientes de validar antes de Fase 5
 
