@@ -18,10 +18,10 @@ El desarrollo se ejecutará por fases incrementales. Cada fase deberá compilar,
 - [x] `AuditoriaService` reutilizable para registrar cambios sensibles.
 
 ## Fase 2 - Empleados y Horarios
-- [ ] Tablas `Empleados`, `TiposSueldo`, `HistorialSueldos`, `ConfiguracionEmpleados`.
-- [ ] `EmpleadoService` y pantallas de Empleados, historial de sueldos y tarifa de hora extra.
-- [ ] Tablas `Horarios`, `HorariosDias`, `AsignacionesHorario`.
-- [ ] `HorarioService` y pantallas de configuración de horarios fijos y asignaciones con vigencia.
+- [x] Tablas `Empleados`, `TiposSueldo`, `HistorialSueldos`, `ConfiguracionEmpleados`.
+- [x] `EmpleadoService` y pantallas de Empleados, historial de sueldos y tarifa de hora extra.
+- [x] Tablas `Horarios`, `HorariosDias`, `AsignacionesHorario`.
+- [x] `HorarioService` y pantallas de configuración de horarios fijos y asignaciones con vigencia.
 
 ## Fase 3 - Asistencia Manual
 - [ ] Tablas `EventosAsistencia`, `CorreccionesAsistencia`, `AsistenciaDiaria`.

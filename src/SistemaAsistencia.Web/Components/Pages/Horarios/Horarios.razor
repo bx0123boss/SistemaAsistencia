@@ -1,0 +1,196 @@
+@page "/horarios"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
+@using SistemaAsistencia.Web.Services
+@inject HorarioService HorarioService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Horarios - Sistema de Asistencia</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Catálogo de horarios</h3>
+    <button class="btn btn-primary" @onclick="AbrirNuevoAsync">Nuevo horario</button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert @(_esError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+        @_mensaje
+        <button type="button" class="btn-close" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+@if (_cargando)
+{
+    <p class="text-muted">Cargando horarios...</p>
+}
+else if (_horarios.Count == 0)
+{
+    <div class="alert alert-info">Aún no hay horarios registrados.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Descripción</th>
+                    <th>Estado</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var h in _horarios)
+                {
+                    <tr>
+                        <td>@h.Nombre</td>
+                        <td>@(h.Descripcion ?? "-")</td>
+                        <td>
+                            <span class="badge @(h.Activo ? "bg-success" : "bg-secondary")">
+                                @(h.Activo ? "Activo" : "Inactivo")
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => AbrirEditarAsync(h)">Configurar días</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (_mostrarEditor)
+{
+    <div class="card mt-4 shadow-sm">
+        <div class="card-header">
+            @(_horarioDto.Id == 0 ? "Nuevo horario" : $"Configurar horario: {_horarioDto.Nombre}")
+        </div>
+        <div class="card-body">
+            <EditForm Model="_horarioDto" OnValidSubmit="GuardarAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Nombre</label>
+                        <InputText class="form-control" @bind-Value="_horarioDto.Nombre" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Descripción</label>
+                        <InputText class="form-control" @bind-Value="_horarioDto.Descripcion" />
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <div class="form-check">
+                            <InputCheckbox class="form-check-input" @bind-Value="_horarioDto.Activo" id="chkHorActivo" />
+                            <label class="form-check-label" for="chkHorActivo">Activo</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle">
+                        <thead>
+                            <tr>
+                                <th>Día</th>
+                                <th>Laborable</th>
+                                <th>Entrada (HH:mm)</th>
+                                <th>Salida comer</th>
+                                <th>Entrada comer</th>
+                                <th>Salida (HH:mm)</th>
+                                <th>Tolerancia (min)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var d in _dias)
+                            {
+                                <tr>
+                                    <td>@d.NombreDia</td>
+                                    <td class="text-center">
+                                        <input type="checkbox" class="form-check-input" @bind="d.DiaLaborable" />
+                                    </td>
+                                    <td><input class="form-control form-control-sm" @bind="d.HoraEntradaTexto" disabled="@(!d.DiaLaborable)" /></td>
+                                    <td><input class="form-control form-control-sm" @bind="d.HoraSalidaComidaTexto" disabled="@(!d.DiaLaborable)" /></td>
+                                    <td><input class="form-control form-control-sm" @bind="d.HoraEntradaComidaTexto" disabled="@(!d.DiaLaborable)" /></td>
+                                    <td><input class="form-control form-control-sm" @bind="d.HoraSalidaTexto" disabled="@(!d.DiaLaborable)" /></td>
+                                    <td><input type="number" min="0" max="180" class="form-control form-control-sm" @bind="d.ToleranciaRetardoMinutos" disabled="@(!d.DiaLaborable)" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-success">Guardar horario</button>
+                    <button type="button" class="btn btn-secondary" @onclick="() => _mostrarEditor = false">Cancelar</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Horario> _horarios = new();
+    private List<HorarioDiaDto> _dias = new();
+    private HorarioGuardarDto _horarioDto = new();
+    private bool _cargando = true;
+    private bool _mostrarEditor;
+    private string? _mensaje;
+    private bool _esError;
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _horarios = await HorarioService.ObtenerHorariosAsync();
+        _cargando = false;
+    }
+
+    private async Task AbrirNuevoAsync()
+    {
+        _horarioDto = new HorarioGuardarDto { Activo = true };
+        _dias = await HorarioService.ObtenerDiasHorarioAsync(0);
+        _mostrarEditor = true;
+        _mensaje = null;
+    }
+
+    private async Task AbrirEditarAsync(Horario horario)
+    {
+        _horarioDto = new HorarioGuardarDto
+        {
+            Id = horario.Id,
+            Nombre = horario.Nombre,
+            Descripcion = horario.Descripcion,
+            Activo = horario.Activo
+        };
+        _dias = await HorarioService.ObtenerDiasHorarioAsync(horario.Id);
+        _mostrarEditor = true;
+        _mensaje = null;
+    }
+
+    private async Task GuardarAsync()
+    {
+        try
+        {
+            var state = await AuthStateProvider.GetAuthenticationStateAsync();
+            string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            int? operadorId = int.TryParse(rawId, out int uid) ? uid : null;
+
+            await HorarioService.GuardarHorarioAsync(_horarioDto, _dias, operadorId);
+            _mensaje = "Horario guardado correctamente.";
+            _esError = false;
+            _mostrarEditor = false;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+}

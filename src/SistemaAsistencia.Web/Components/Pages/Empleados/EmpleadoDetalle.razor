@@ -1,0 +1,311 @@
+@page "/empleados/{Id:int}"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
+@using SistemaAsistencia.Web.Services
+@inject EmpleadoService EmpleadoService
+@inject HorarioService HorarioService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Configuración de Empleado</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="mb-0">@(_empleado?.NombreCompleto ?? "Empleado")</h3>
+        @if (_empleado is not null)
+        {
+            <small class="text-muted">No. Empleado: @_empleado.NumeroEmpleado | Ingreso: @_empleado.FechaIngreso.ToString("yyyy-MM-dd")</small>
+        }
+    </div>
+    <a class="btn btn-outline-secondary" href="/empleados">Volver al listado</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert @(_esError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+        @_mensaje
+        <button type="button" class="btn-close" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+@if (_empleado is null && !_cargando)
+{
+    <div class="alert alert-warning">No se encontró el empleado solicitado.</div>
+}
+else if (!_cargando)
+{
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header fw-semibold">Historial de sueldos</div>
+                <div class="card-body">
+                    <EditForm Model="_sueldoDto" OnValidSubmit="RegistrarSueldoAsync">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" />
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Tipo</label>
+                                <InputSelect class="form-select" @bind-Value="_sueldoDto.TipoSueldoId">
+                                    @foreach (var t in _tiposSueldo)
+                                    {
+                                        <option value="@t.Id">@t.Nombre</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Importe</label>
+                                <InputNumber class="form-control" @bind-Value="_sueldoDto.Importe" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Inicio vigencia</label>
+                                <InputDate class="form-control" @bind-Value="_sueldoDto.FechaInicioVigencia" />
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label">Observaciones</label>
+                                <InputText class="form-control" @bind-Value="_sueldoDto.Observaciones" />
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary w-100">Agregar sueldo</button>
+                            </div>
+                        </div>
+                    </EditForm>
+
+                    <table class="table table-sm table-striped">
+                        <thead>
+                            <tr>
+                                <th>Tipo</th>
+                                <th>Importe</th>
+                                <th>Vigencia</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var s in _sueldos)
+                            {
+                                <tr>
+                                    <td>@s.TipoSueldoNombre</td>
+                                    <td>@s.Importe.ToString("C2")</td>
+                                    <td>@s.FechaInicioVigencia.ToString("yyyy-MM-dd") - @(s.FechaFinVigencia?.ToString("yyyy-MM-dd") ?? "Vigente")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header fw-semibold">Tarifa individual de hora extra</div>
+                <div class="card-body">
+                    <EditForm Model="_tarifaDto" OnValidSubmit="RegistrarTarifaAsync">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" />
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Precio H. Extra</label>
+                                <InputNumber class="form-control" @bind-Value="_tarifaDto.PrecioHoraExtra" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Inicio vigencia</label>
+                                <InputDate class="form-control" @bind-Value="_tarifaDto.FechaInicioVigencia" />
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary w-100">Guardar tarifa</button>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Observaciones</label>
+                                <InputText class="form-control" @bind-Value="_tarifaDto.Observaciones" />
+                            </div>
+                        </div>
+                    </EditForm>
+
+                    <table class="table table-sm table-striped">
+                        <thead>
+                            <tr>
+                                <th>Tarifa</th>
+                                <th>Vigencia</th>
+                                <th>Obs.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in _configuraciones)
+                            {
+                                <tr>
+                                    <td>@c.PrecioHoraExtra.ToString("C2")</td>
+                                    <td>@c.FechaInicioVigencia.ToString("yyyy-MM-dd") - @(c.FechaFinVigencia?.ToString("yyyy-MM-dd") ?? "Vigente")</td>
+                                    <td>@(c.Observaciones ?? "-")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header fw-semibold">Asignación de horario</div>
+                <div class="card-body">
+                    <EditForm Model="_asignacionDto" OnValidSubmit="AsignarHorarioAsync">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" />
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Horario</label>
+                                <InputSelect class="form-select" @bind-Value="_asignacionDto.HorarioId">
+                                    <option value="0">-- Selecciona --</option>
+                                    @foreach (var h in _horarios)
+                                    {
+                                        <option value="@h.Id">@h.Nombre</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Inicio vigencia</label>
+                                <InputDate class="form-control" @bind-Value="_asignacionDto.FechaInicioVigencia" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Observaciones</label>
+                                <InputText class="form-control" @bind-Value="_asignacionDto.Observaciones" />
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary w-100">Asignar</button>
+                            </div>
+                        </div>
+                    </EditForm>
+
+                    <table class="table table-sm table-striped">
+                        <thead>
+                            <tr>
+                                <th>Horario</th>
+                                <th>Vigencia</th>
+                                <th>Observaciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var a in _asignaciones)
+                            {
+                                <tr>
+                                    <td>@a.HorarioNombre</td>
+                                    <td>@a.FechaInicioVigencia.ToString("yyyy-MM-dd") - @(a.FechaFinVigencia?.ToString("yyyy-MM-dd") ?? "Vigente")</td>
+                                    <td>@(a.Observaciones ?? "-")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Empleado? _empleado;
+    private List<TipoSueldo> _tiposSueldo = new();
+    private List<HistorialSueldoDto> _sueldos = new();
+    private List<ConfiguracionEmpleadoDto> _configuraciones = new();
+    private List<Horario> _horarios = new();
+    private List<AsignacionHorarioDto> _asignaciones = new();
+
+    private HistorialSueldoCrearDto _sueldoDto = new();
+    private ConfiguracionEmpleadoCrearDto _tarifaDto = new();
+    private AsignacionHorarioCrearDto _asignacionDto = new();
+
+    private bool _cargando = true;
+    private string? _mensaje;
+    private bool _esError;
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _empleado = await EmpleadoService.ObtenerPorIdAsync(Id);
+        if (_empleado is not null)
+        {
+            _tiposSueldo = await EmpleadoService.ObtenerTiposSueldoAsync();
+            _sueldos = await EmpleadoService.ObtenerHistorialSueldosAsync(Id);
+            _configuraciones = await EmpleadoService.ObtenerConfiguracionesAsync(Id);
+            _horarios = await HorarioService.ObtenerHorariosAsync(true);
+            _asignaciones = await HorarioService.ObtenerAsignacionesPorEmpleadoAsync(Id);
+
+            _sueldoDto = new HistorialSueldoCrearDto
+            {
+                EmpleadoId = Id,
+                TipoSueldoId = _tiposSueldo.FirstOrDefault()?.Id ?? 1,
+                FechaInicioVigencia = DateTime.Today
+            };
+            _tarifaDto = new ConfiguracionEmpleadoCrearDto
+            {
+                EmpleadoId = Id,
+                FechaInicioVigencia = DateTime.Today
+            };
+            _asignacionDto = new AsignacionHorarioCrearDto
+            {
+                EmpleadoId = Id,
+                HorarioId = _horarios.FirstOrDefault()?.Id ?? 0,
+                FechaInicioVigencia = DateTime.Today
+            };
+        }
+        _cargando = false;
+    }
+
+    private async Task<int?> ObtenerOperadorIdAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(rawId, out int uid) ? uid : null;
+    }
+
+    private async Task RegistrarSueldoAsync()
+    {
+        try
+        {
+            await EmpleadoService.RegistrarSueldoAsync(_sueldoDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Sueldo registrado correctamente.";
+            _esError = false;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private async Task RegistrarTarifaAsync()
+    {
+        try
+        {
+            await EmpleadoService.RegistrarTarifaHoraExtraAsync(_tarifaDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Tarifa de hora extra registrada correctamente.";
+            _esError = false;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private async Task AsignarHorarioAsync()
+    {
+        try
+        {
+            await HorarioService.AsignarHorarioAsync(_asignacionDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Horario asignado correctamente.";
+            _esError = false;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+}

@@ -1,7 +1,7 @@
 # 07 - Estado del desarrollo
 
 **Última actualización:** 2026-12-12  
-**Fase actual:** Fase 1 completada - Listo para Fase 2 (Empleados y Horarios)
+**Fase actual:** Fase 2 completada - Listo para Fase 3 (Asistencia Manual)
 
 ---
 
@@ -23,8 +23,8 @@ El proyecto se encuentra en etapa de definición y arranque técnico. La arquite
 | :--- | :---: | :---: | :---: | :--- |
 | Base técnica (`Conexion.cs`, DI) | Lista (`SistemaAsistenciaDB` limpia) | Listo (`Data/Conexion.cs`) | N/A | Completado |
 | Seguridad y Auditoría | Listo (`01_Seguridad_Y_Auditoria.sql`) | Listo (`AuthService`, `UsuarioService`, `AuditoriaService`) | Listo (`Login`, `Usuarios`, `Auditoria`) | Completado |
-| Empleados y Sueldos | Pendiente | Pendiente | Pendiente | No iniciado |
-| Horarios y Asignaciones | Pendiente | Pendiente | Pendiente | No iniciado |
+| Empleados y Sueldos | Listo (`02_Empleados_Y_Horarios.sql`) | Listo (`EmpleadoService`) | Listo (`Empleados`, `EmpleadoDetalle`) | Completado |
+| Horarios y Asignaciones | Listo (`02_Empleados_Y_Horarios.sql`) | Listo (`HorarioService`) | Listo (`Horarios`, `EmpleadoDetalle`) | Completado |
 | Asistencia Manual | Pendiente | Pendiente | Pendiente | No iniciado |
 | Incidencias / Permisos / Días no laborados | Pendiente | Pendiente | Pendiente | No iniciado |
 | Vacaciones | Pendiente | Pendiente | Pendiente | No iniciado |
@@ -35,8 +35,8 @@ El proyecto se encuentra en etapa de definición y arranque técnico. La arquite
 
 ## 4. Próximos pasos inmediatos
 
-1. Crear los scripts SQL de la **Fase 2 (Empleados y Horarios)** dentro de `Database/Tables/` (`Empleados`, `TiposSueldo`, `HistorialSueldos`, `ConfiguracionEmpleados`, `Horarios`, `HorariosDias`, `AsignacionesHorario`).
-2. Implementar `EmpleadoService` y `HorarioService` junto con sus modelos, DTOs y pantallas Blazor.
+1. Crear los scripts SQL de la **Fase 3 (Asistencia Manual)** dentro de `Database/Tables/` (`EventosAsistencia`, `CorreccionesAsistencia`, `AsistenciaDiaria`).
+2. Implementar `AsistenciaService` (registro de los 4 eventos, validaciones de orden/duplicados, correcciones auditadas y cálculo de `AsistenciaDiaria`) y sus pantallas Blazor.
 3. Registrar el avance en este archivo después de cada implementación verificada.
 
 ## 5. Reglas pendientes de validar antes de Fase 5

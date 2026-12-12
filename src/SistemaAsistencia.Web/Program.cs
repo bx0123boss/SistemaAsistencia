@@ -28,6 +28,8 @@ builder.Services.AddScoped<Conexion>();
 builder.Services.AddScoped<AuditoriaService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UsuarioService>();
+builder.Services.AddScoped<EmpleadoService>();
+builder.Services.AddScoped<HorarioService>();
 
 var app = builder.Build();
 
