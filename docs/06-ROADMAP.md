@@ -1,0 +1,48 @@
+# 06 - Roadmap de desarrollo
+
+## Estrategia general
+
+El desarrollo se ejecutará por fases incrementales. Cada fase deberá compilar, tener sus scripts SQL versionados en `Database/` (`Tables/`, `Seeds/`, `Views/`, `StoredProcedures/`) y reflejar su avance en `07-ESTADO-DESARROLLO.md`.
+
+---
+
+## Fase 0 - Base técnica y documentación
+- [x] Estructura inicial de solución (`src/SistemaAsistencia.Web`, `Database/`, `test/`, `docs/`).
+- [x] Documentación inicial (`00` a `07`, `AGENTS.md`, `README.md`).
+- [ ] Configurar `Data/Conexion.cs`, `appsettings.json` y registro base de Services en `Program.cs`.
+- [ ] Crear scripts base de creación de base de datos en `Database/`.
+
+## Fase 1 - Seguridad y Auditoría
+- [ ] Tablas `Usuarios`, `Roles`, `UsuarioRoles`, `PermisosSistema`, `RolPermisos`, `Auditoria`.
+- [ ] Autenticación en Blazor Interactive Server.
+- [ ] `AuditoriaService` reutilizable para registrar cambios sensibles.
+
+## Fase 2 - Empleados y Horarios
+- [ ] Tablas `Empleados`, `TiposSueldo`, `HistorialSueldos`, `ConfiguracionEmpleados`.
+- [ ] `EmpleadoService` y pantallas de Empleados, historial de sueldos y tarifa de hora extra.
+- [ ] Tablas `Horarios`, `HorariosDias`, `AsignacionesHorario`.
+- [ ] `HorarioService` y pantallas de configuración de horarios fijos y asignaciones con vigencia.
+
+## Fase 3 - Asistencia Manual
+- [ ] Tablas `EventosAsistencia`, `CorreccionesAsistencia`, `AsistenciaDiaria`.
+- [ ] `AsistenciaService`: registro de los 4 eventos, validaciones de orden/duplicados, correcciones auditadas y recálculo de `AsistenciaDiaria`.
+- [ ] Pantallas de registro manual, consulta diaria, inconsistencias y correcciones.
+
+## Fase 4 - Incidencias, Permisos, Días No Laborados y Vacaciones
+- [ ] Tablas `TiposIncidencia`, `Incidencias`, `TiposPermiso`, `Permisos`, `DiasNoLaborados`, `Vacaciones`.
+- [ ] `IncidenciaService` y `VacacionesService`.
+- [ ] Integración de justificaciones, descansos obligatorios y días otorgados por la empresa en el cálculo de `AsistenciaDiaria`.
+
+## Fase 5 - Horas Extras y Nómina Versionada
+- [ ] Tablas `ReglasHorasExtras`, `HorasExtras`, `CalendarioNomina`, `PeriodosNomina`, `Nominas`, `NominaEmpleados`, `ConceptosNomina`, `DetalleNomina`, `HistorialNomina`, `PagosNomina`.
+- [ ] `HorasExtrasService`: cálculo automático desde asistencia + soporte para edición manual.
+- [ ] `NominaService`: cálculo sobre calendario compartido, edición/recálculo sin bloqueo duro, versionado en `HistorialNomina`, advertencia de diferencias cuando ya existan pagos y registro de `PagosNomina`.
+
+## Fase 6 - Dashboard, Reportes y Pruebas
+- [ ] `ReporteService` y vistas de reportes operativos y de nómina.
+- [ ] Pruebas unitarias en `test/` para reglas de retardos, faltas, cambios salariales dentro del periodo, horas extras y recálculo versionado.
+
+## Fase 7 - Integración con lector de huellas USB
+- [ ] Evaluar SDK y seguridad para **DigitalPersona U.are.U 4500**.
+- [ ] Implementar aplicación cliente ligera en C# que capture el evento biométrico y registre en `EventosAsistencia` con `Origen = 'Biometrico'` y `DispositivoId`.
+- [ ] Validar operación en entorno real.

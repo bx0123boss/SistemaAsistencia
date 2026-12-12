@@ -1,0 +1,65 @@
+# 05 - Módulos del sistema
+
+## 1. Objetivo
+
+Definir los módulos funcionales de `SistemaAsistencia`, sus responsabilidades, componentes Blazor, Services, DTOs y tablas de SQL Server.
+
+Todos los módulos seguirán la arquitectura de `02-ARQUITECTURA.md`: Blazor para UI, Services para lógica de negocio y ADO.NET (`Microsoft.Data.SqlClient`) para acceso a datos.
+
+---
+
+## 2. Catálogo de módulos
+
+### 2.1. Seguridad y Auditoría
+- **Responsabilidad:** Inicio de sesión, gestión de usuarios, roles, permisos y bitácora de operaciones sensibles.
+- **Páginas Blazor:** `Components/Pages/Seguridad/` (Login, Usuarios, Roles, Auditoria).
+- **Services:** `AuthService`, `UsuarioService`, `AuditoriaService`.
+- **Tablas:** `Usuarios`, `Roles`, `UsuarioRoles`, `PermisosSistema`, `RolPermisos`, `Auditoria`.
+
+### 2.2. Empleados y Configuración Salarial
+- **Responsabilidad:** Alta, edición, baja lógica de empleados, historial de sueldos (Diario / PorHora) y tarifa individual de hora extra con vigencias.
+- **Páginas Blazor:** `Components/Pages/Empleados/` (Listado, Formulario, HistorialSueldos, Configuracion).
+- **Services:** `EmpleadoService`.
+- **Tablas:** `Empleados`, `TiposSueldo`, `HistorialSueldos`, `ConfiguracionEmpleados`.
+
+### 2.3. Horarios y Jornadas
+- **Responsabilidad:** Catálogo de horarios fijos (4 eventos diarios y tolerancia de retardo) y asignaciones con fechas de vigencia por empleado.
+- **Páginas Blazor:** `Components/Pages/Horarios/` (Catalogo, ConfigurarDias, Asignaciones).
+- **Services:** `HorarioService`.
+- **Tablas:** `Horarios`, `HorariosDias`, `AsignacionesHorario`.
+
+### 2.4. Asistencia
+- **Responsabilidad:** Registro de marcaciones originales (manuales inicialmente; biométricas USB en fase futura), correcciones auditadas y cálculo de `AsistenciaDiaria`.
+- **Páginas Blazor:** `Components/Pages/Asistencia/` (RegistroManual, ConsultaDiaria, Correcciones, Inconsistencias).
+- **Services:** `AsistenciaService`.
+- **Tablas:** `EventosAsistencia`, `CorreccionesAsistencia`, `AsistenciaDiaria`.
+
+### 2.5. Incidencias, Permisos y Días No Laborados
+- **Responsabilidad:** Registro de faltas, retardos, permisos (con/sin goce), incapacidades y calendario de días no laborados (obligatorios de ley y otorgados por empresa).
+- **Páginas Blazor:** `Components/Pages/Incidencias/` (Incidencias, Permisos, DiasNoLaborados).
+- **Services:** `IncidenciaService`.
+- **Tablas:** `TiposIncidencia`, `Incidencias`, `TiposPermiso`, `Permisos`, `DiasNoLaborados`.
+
+### 2.6. Vacaciones
+- **Responsabilidad:** Solicitudes, autorizaciones, historial de días disfrutados y cálculo de saldo disponible.
+- **Páginas Blazor:** `Components/Pages/Vacaciones/` (Solicitudes, Saldos, Historial).
+- **Services:** `VacacionesService`.
+- **Tablas:** `Vacaciones`.
+
+### 2.7. Horas Extras
+- **Responsabilidad:** Cálculo automático de horas extras a partir de las marcaciones y jornada asignada, con opción de edición manual de cantidad o importe en nómina y conservación de tarifa vigente aplicada.
+- **Páginas Blazor:** `Components/Pages/HorasExtras/` (Consulta, ConfiguracionReglas).
+- **Services:** `HorasExtrasService`.
+- **Tablas:** `ReglasHorasExtras`, `HorasExtras`, `ConfiguracionEmpleados`.
+
+### 2.8. Nómina y Pagos
+- **Responsabilidad:** Administración del calendario compartido de nómina, generación de periodos, cálculo de percepciones y deducciones, edición/recálculo versionado sin bloqueo duro, historial y registro de pagos.
+- **Páginas Blazor:** `Components/Pages/Nomina/` (Calendario, Periodos, CalculoNomina, DetalleEmpleado, HistorialVersiones, Pagos).
+- **Services:** `NominaService`.
+- **Tablas:** `CalendarioNomina`, `PeriodosNomina`, `Nominas`, `NominaEmpleados`, `ConceptosNomina`, `DetalleNomina`, `HistorialNomina`, `PagosNomina`.
+
+### 2.9. Dashboard y Reportes
+- **Responsabilidad:** Resumen operativo y exportación/consulta de asistencia, retardos, faltas, incidencias, vacaciones, horas extras, desglose de nómina e historial de pagos.
+- **Páginas Blazor:** `Components/Pages/Dashboard/` y `Components/Pages/Reportes/`.
+- **Services:** `ReporteService`.
+- **Tablas:** Consultas sobre vistas y tablas de los módulos anteriores.

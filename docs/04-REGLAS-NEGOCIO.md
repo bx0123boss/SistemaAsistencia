@@ -407,9 +407,7 @@ No se deberá generar el descuento si existe una justificación, permiso con goc
 
 ### Horas extras
 
-Las horas extras no se calcularán automáticamente a partir de las marcaciones.
-
-Se capturarán manualmente durante la creación o edición de la nómina.
+Las horas extras se calculan automáticamente comparando las horas trabajadas con la jornada asignada y aplicando la tarifa vigente del empleado, pero el usuario podrá editar manualmente la cantidad o el importe antes de guardar la nómina, conservando siempre el registro de la versión y del cambio.
 
 El formulario de nómina deberá permitir:
 

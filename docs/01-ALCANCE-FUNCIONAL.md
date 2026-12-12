@@ -17,7 +17,7 @@ El sistema debe permitir configurar el esquema de pago de cada empleado:
 
 Cada empleado tendrá un historial de sueldos con fechas de vigencia. Un cambio de sueldo no deberá modificar los cálculos de periodos anteriores.
 
-La periodicidad de pago será configurable por empleado o grupo de nómina. Se contemplan inicialmente:
+La periodicidad de pago será configurable por empresa (en general) todos comparten el mismo calendario de nómina, ya sea:
 
 - Semanal.
 - Quincenal.
@@ -132,6 +132,7 @@ Deberá contemplar:
 - Clasificación de horas extras según las reglas vigentes.
 
 Las reglas deberán poder configurarse y mantenerse separadas de la interfaz.
+Cálculo automático desde asistencia con opción de edición manual en la nómina.
 
 No se deberán asumir porcentajes o límites legales sin verificar previamente la legislación laboral aplicable.
 
@@ -172,7 +173,7 @@ El sistema deberá permitir:
 3. Consultar una vista previa.
 4. Revisar incidencias y conceptos.
 5. Autorizar el cálculo.
-6. Cerrar el periodo.
+6. Cerrar el periodo, pero cualquier ajuste genera una nueva versión en historial.
 7. Registrar pagos.
 8. Consultar el historial de periodos anteriores.
 

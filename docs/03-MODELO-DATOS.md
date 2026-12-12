@@ -526,6 +526,37 @@ Campos:
 - ValoresAnteriores
 - ValoresNuevos
 
+### 3.28. ConfiguracionEmpleados
+
+Almacena configuraciones individuales que afectan el cálculo de remuneraciones de cada empleado.
+
+Campos propuestos:
+
+- Id
+- EmpleadoId
+- PrecioHoraExtra
+- FechaInicioVigencia
+- FechaFinVigencia
+- FechaRegistro
+- UsuarioRegistroId
+- Observaciones
+
+Cada empleado podrá tener una tarifa de hora extra diferente.
+
+Ejemplo:
+
+| Empleado | Precio por hora extra |
+|---|---:|
+| Empleado 1 | $10.00 |
+| Empleado 2 | $15.00 |
+| Empleado 3 | $20.00 |
+
+Los cambios de tarifa deberán conservar su historial mediante fechas de vigencia.
+
+La tarifa aplicable será la que corresponda a la fecha de la hora extra registrada.
+
+La estructura podrá ampliarse posteriormente para incorporar otras configuraciones individuales sin modificar las reglas generales del sistema.
+
 ## 4. Relaciones principales
 
 - Un empleado puede tener múltiples registros de sueldo.

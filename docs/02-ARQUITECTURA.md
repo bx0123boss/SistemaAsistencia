@@ -94,6 +94,7 @@ SistemaAsistencia/
 ├── AGENTS.md
 ├── README.md
 │
+|---Database/(Seeds/, StoredProcedures/, Tables/, Views/)
 ├── docs/
 │   ├── 00-CONTEXTO-PROYECTO.md
 │   ├── 01-ALCANCE-FUNCIONAL.md

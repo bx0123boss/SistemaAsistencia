@@ -64,7 +64,7 @@ No introducir Entity Framework Core, MediatR, CQRS, microservicios, Unit of Work
 - No eliminar datos históricos.
 - Las modificaciones de asistencia y nómina deben conservar trazabilidad.
 - Los cálculos de nómina deben poder explicarse mediante un desglose de conceptos.
-- No modificar nóminas cerradas automáticamente.
+- Las nóminas no tienen bloqueo definitivo; cualquier modificación o recálculo debe generar una nueva versión y conservar el historial de cambios en HistorialNomina.
 - No asumir reglas laborales que todavía no estén documentadas.
 
 ## Documentación

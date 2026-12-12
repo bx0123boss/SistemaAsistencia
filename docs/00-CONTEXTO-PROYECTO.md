@@ -21,7 +21,7 @@ El sistema contempla:
 - Administración de empleados.
 - Administración de sueldos.
 - Sueldo por día o por hora.
-- Periodicidad de pago configurable por empleado.
+- Las nóminas permanecen editables mediante versionado e historial; los pagos ya registrados no se alteran al recalcular.
 - Configuración de horarios laborales.
 - Registro de entrada.
 - Registro de salida a comer.
