@@ -10,6 +10,7 @@ Orden de ejecución para crear la base `SistemaAsistencia` desde cero:
 | 4 | `Tables/04_Incidencias_Y_Vacaciones.sql` | Incidencias, permisos, días no laborados y vacaciones. |
 | 5 | `Tables/05_HorasExtras_Y_Nomina.sql` | Horas extras y nómina versionada. |
 | 6 | `Tables/06_Nomina_Versionado_Y_HorasExtras_Origen.sql` | Ajuste: origen de horas extras y versionado real. |
+| 7 | `Tables/07_CalendarioNomina_Periodicidad.sql` | Periodicidad y días de pago del calendario de nómina. |
 
 Semillas:
 
@@ -20,5 +21,5 @@ Semillas:
 | 3 | `Seeds/04_Incidencias_Y_Vacaciones_Inicial.sql` | Catálogos de incidencias y permisos. |
 | 4 | `Seeds/05_HorasExtras_Y_Nomina_Inicial.sql` | Reglas de horas extras, calendario y conceptos. |
 
-Para bases existentes que ya tengan la Fase 5 anterior, ejecutar únicamente
-`Tables/06_Nomina_Versionado_Y_HorasExtras_Origen.sql` (idempotente).
+Para bases existentes, ejecutar las migraciones pendientes
+(`Tables/06_...sql` y `Tables/07_...sql`) de forma idempotente.

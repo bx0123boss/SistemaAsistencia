@@ -50,6 +50,22 @@ public class PeriodoNominaCrearDto
     public DateTime FechaPago { get; set; } = DateTime.Today.AddDays(1);
 }
 
+public class PeriodoGenerarDto
+{
+    public int CalendarioNominaId { get; set; } = 1;
+
+    [Required(ErrorMessage = "Selecciona una periodicidad.")]
+    public string Periodicidad { get; set; } = "Mensual";
+
+    [Range(0, 30, ErrorMessage = "Los días de pago deben estar entre 0 y 30.")]
+    public int DiasPago { get; set; }
+
+    [Range(1, 60, ErrorMessage = "La cantidad debe estar entre 1 y 60 periodos.")]
+    public int Cantidad { get; set; } = 1;
+
+    public DateTime Desde { get; set; } = DateTime.Today;
+}
+
 public class NominaResumenDto
 {
     public int Id { get; set; }

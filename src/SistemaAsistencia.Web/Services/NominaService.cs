@@ -23,6 +23,8 @@ public class NominaService
     private readonly AuditoriaService _auditoria;
     private readonly HorasExtrasService _horasExtras;
 
+    private static readonly string[] PeriodicidadesValidas = ["Semanal", "Quincenal", "Mensual"];
+
     public NominaService(Conexion conexion, AuditoriaService auditoria, HorasExtrasService horasExtras)
     {
         _conexion = conexion;
@@ -33,7 +35,7 @@ public class NominaService
     public async Task<List<CalendarioNomina>> ObtenerCalendariosAsync()
     {
         var lista = new List<CalendarioNomina>();
-        const string sql = "SELECT Id, Nombre, Activo FROM dbo.CalendarioNomina WHERE Activo = 1 ORDER BY Id;";
+        const string sql = "SELECT Id, Nombre, Activo, Periodicidad, DiasPago FROM dbo.CalendarioNomina WHERE Activo = 1 ORDER BY Id;";
 
         await using var con = await _conexion.AbrirConexionAsync();
         await using var cmd = new SqlCommand(sql, con);
@@ -44,7 +46,9 @@ public class NominaService
             {
                 Id = reader.GetInt32(0),
                 Nombre = reader.GetString(1),
-                Activo = reader.GetBoolean(2)
+                Activo = reader.GetBoolean(2),
+                Periodicidad = reader.GetString(3),
+                DiasPago = reader.GetInt32(4)
             });
         }
 
@@ -151,6 +155,86 @@ public class NominaService
 
             await tx.CommitAsync();
             return nuevoId;
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Configura la periodicidad y días de pago del calendario y genera periodos
+    /// de nómina hacia adelante, omitiendo los que se traslapen con periodos ya
+    /// existentes. Devuelve la cantidad de periodos creados.
+    /// </summary>
+    public async Task<int> GenerarPeriodosAsync(PeriodoGenerarDto dto, int? operadorId)
+    {
+        string periodicidad = dto.Periodicidad.Trim();
+        if (!PeriodicidadesValidas.Contains(periodicidad))
+            throw new InvalidOperationException("Periodicidad no válida. Use Semanal, Quincenal o Mensual.");
+
+        await using var con = await _conexion.AbrirConexionAsync();
+        await using var tx = (SqlTransaction)await con.BeginTransactionAsync();
+
+        try
+        {
+            const string sqlCal = @"
+                UPDATE dbo.CalendarioNomina
+                SET Periodicidad = @Periodicidad, DiasPago = @DiasPago
+                WHERE Id = @CalendarioId;";
+
+            await using (var cmdCal = new SqlCommand(sqlCal, con, tx))
+            {
+                cmdCal.Parameters.AddWithValue("@Periodicidad", periodicidad);
+                cmdCal.Parameters.AddWithValue("@DiasPago", dto.DiasPago);
+                cmdCal.Parameters.AddWithValue("@CalendarioId", dto.CalendarioNominaId);
+                await cmdCal.ExecuteNonQueryAsync();
+            }
+
+            const string sqlTraslape = @"
+                SELECT COUNT(1)
+                FROM dbo.PeriodosNomina
+                WHERE CalendarioNominaId = @CalId
+                  AND FechaInicio <= @Fin
+                  AND FechaFin >= @Inicio;";
+
+            const string sqlIns = @"
+                INSERT INTO dbo.PeriodosNomina (CalendarioNominaId, FechaInicio, FechaFin, FechaPago, Estado)
+                VALUES (@CalId, @Inicio, @Fin, @Pago, N'Abierto');";
+
+            int creados = 0;
+            DateTime referencia = dto.Desde.Date;
+            for (int i = 0; i < dto.Cantidad; i++)
+            {
+                var (inicio, fin, siguiente) = CalcularPeriodo(periodicidad, referencia);
+
+                await using (var cmdT = new SqlCommand(sqlTraslape, con, tx))
+                {
+                    cmdT.Parameters.AddWithValue("@CalId", dto.CalendarioNominaId);
+                    cmdT.Parameters.AddWithValue("@Inicio", inicio);
+                    cmdT.Parameters.AddWithValue("@Fin", fin);
+                    if (Convert.ToInt32(await cmdT.ExecuteScalarAsync()) == 0)
+                    {
+                        await using var cmdIns = new SqlCommand(sqlIns, con, tx);
+                        cmdIns.Parameters.AddWithValue("@CalId", dto.CalendarioNominaId);
+                        cmdIns.Parameters.AddWithValue("@Inicio", inicio);
+                        cmdIns.Parameters.AddWithValue("@Fin", fin);
+                        cmdIns.Parameters.AddWithValue("@Pago", fin.AddDays(dto.DiasPago));
+                        await cmdIns.ExecuteNonQueryAsync();
+                        creados++;
+                    }
+                }
+
+                referencia = siguiente;
+            }
+
+            await _auditoria.RegistrarAsync(
+                con, tx, operadorId, "PeriodosNomina", dto.CalendarioNominaId.ToString(), "GENERAR_PERIODOS",
+                null, new { dto.Periodicidad, dto.DiasPago, dto.Cantidad, dto.Desde, Creados = creados });
+
+            await tx.CommitAsync();
+            return creados;
         }
         catch
         {
@@ -877,6 +961,35 @@ public class NominaService
     {
         var tramo = tramos.LastOrDefault(t => t.Inicio <= fecha.Date && (t.Fin == DateTime.MaxValue.Date || t.Fin >= fecha.Date));
         return tramo?.Importe ?? fallback;
+    }
+
+    /// <summary>
+    /// Calcula el periodo (inicio, fin) que contiene a la fecha de referencia según
+    /// la periodicidad, y la referencia del periodo siguiente.
+    /// </summary>
+    internal static (DateTime Inicio, DateTime Fin, DateTime Siguiente) CalcularPeriodo(string periodicidad, DateTime referencia)
+    {
+        DateTime d = referencia.Date;
+        switch (periodicidad)
+        {
+            case "Semanal":
+                return (d, d.AddDays(6), d.AddDays(7));
+
+            case "Quincenal":
+                if (d.Day <= 15)
+                    return (new DateTime(d.Year, d.Month, 1), new DateTime(d.Year, d.Month, 15), new DateTime(d.Year, d.Month, 16));
+
+                return (
+                    new DateTime(d.Year, d.Month, 16),
+                    new DateTime(d.Year, d.Month, DateTime.DaysInMonth(d.Year, d.Month)),
+                    new DateTime(d.Year, d.Month, 1).AddMonths(1));
+
+            default: // Mensual
+                return (
+                    new DateTime(d.Year, d.Month, 1),
+                    new DateTime(d.Year, d.Month, DateTime.DaysInMonth(d.Year, d.Month)),
+                    new DateTime(d.Year, d.Month, 1).AddMonths(1));
+        }
     }
 
     private async Task<PeriodoNomina> ObtenerPeriodoAsync(int periodoId)

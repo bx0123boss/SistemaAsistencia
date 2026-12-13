@@ -360,8 +360,10 @@ Campos:
 - Id
 - Nombre
 - Activo
+- Periodicidad (`Semanal` / `Quincenal` / `Mensual`)
+- DiasPago (días después del fin del periodo para la fecha de pago)
 
-Inicialmente existirá un calendario común para todos los empleados.
+Inicialmente existirá un calendario común para todos los empleados. La periodicidad y los días de pago permiten generar los periodos de nómina de forma automática.
 
 ### 3.19. PeriodosNomina
 

@@ -84,6 +84,44 @@
     </div>
 </div>
 
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Generar periodos automáticamente (Calendario: @_calendarioNombre)</div>
+    <div class="card-body">
+        <EditForm Model="_generarDto" OnValidSubmit="GenerarPeriodosAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+            <div class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label">Periodicidad</label>
+                    <InputSelect class="form-select" @bind-Value="_generarDto.Periodicidad">
+                        <option value="Semanal">Semanal</option>
+                        <option value="Quincenal">Quincenal</option>
+                        <option value="Mensual">Mensual</option>
+                    </InputSelect>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Días de pago (tras el fin)</label>
+                    <InputNumber class="form-control" @bind-Value="_generarDto.DiasPago" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Cantidad</label>
+                    <InputNumber class="form-control" @bind-Value="_generarDto.Cantidad" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Desde</label>
+                    <InputDate class="form-control" @bind-Value="_generarDto.Desde" />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">Generar</button>
+                </div>
+            </div>
+        </EditForm>
+        <div class="small text-muted mt-2">
+            Semanal: bloques de 7 días. Quincenal: 1–15 y 16–fin de mes. Mensual: mes completo. Se omiten los periodos que ya existan.
+        </div>
+    </div>
+</div>
+
 @if (_resumen is not null)
 {
     <div class="card shadow-sm mb-4">
@@ -422,9 +460,12 @@
 @code {
     private List<PeriodoNomina> _periodos = new();
     private List<ConceptoNomina> _conceptos = new();
+    private List<CalendarioNomina> _calendarios = new();
     private PeriodoNominaCrearDto _periodoDto = new();
+    private PeriodoGenerarDto _generarDto = new();
     private int _periodoSeleccionadoId;
     private string _motivoCalculo = "Cálculo inicial";
+    private string _calendarioNombre => _calendarios.FirstOrDefault()?.Nombre ?? "-";
 
     private NominaResumenDto? _resumen;
     private int? _versionConsulta;
@@ -458,10 +499,32 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var calendarios = await NominaService.ObtenerCalendariosAsync();
-        _periodoDto.CalendarioNominaId = calendarios.FirstOrDefault()?.Id ?? 1;
+        _calendarios = await NominaService.ObtenerCalendariosAsync();
+        var calendario = _calendarios.FirstOrDefault();
+        _periodoDto.CalendarioNominaId = calendario?.Id ?? 1;
+        _generarDto.CalendarioNominaId = calendario?.Id ?? 1;
+        _generarDto.Periodicidad = calendario?.Periodicidad ?? "Mensual";
+        _generarDto.DiasPago = calendario?.DiasPago ?? 0;
         _conceptos = await NominaService.ObtenerConceptosActivosAsync();
         await CargarPeriodosAsync();
+    }
+
+    private async Task GenerarPeriodosAsync()
+    {
+        try
+        {
+            _generarDto.CalendarioNominaId = _calendarios.FirstOrDefault()?.Id ?? 1;
+            int creados = await NominaService.GenerarPeriodosAsync(_generarDto, await ObtenerOperadorIdAsync());
+            _mensaje = $"Se generaron {creados} periodo(s) correctamente.";
+            _esError = false;
+            await CargarPeriodosAsync();
+            await CargarResumenNominaAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
     }
 
     private async Task CargarPeriodosAsync()

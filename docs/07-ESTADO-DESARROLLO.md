@@ -47,17 +47,17 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 
 ## 5. Lo que se cerró en Fase 6
 
-1. **Pruebas unitarias (`test/SistemaAsistencia.Tests`, MSTest):** se hizo testeable la lógica pura de cálculo (`EvaluarAsistenciaDia`, `ConstruirRenglonesCalculo`, `ConstruirSegmentosDiarios`, `TasaEnFecha` se marcaron `internal` + `InternalsVisibleTo`). Cubren retardos, faltas, descanso, horas extras, sueldo diario con cambio salarial dentro del periodo, descuento por falta/permiso sin goce, sueldo por hora y horas extras.
+1. **Pruebas unitarias (`test/SistemaAsistencia.Tests`, MSTest):** se hizo testeable la lógica pura de cálculo (`EvaluarAsistenciaDia`, `ConstruirRenglonesCalculo`, `ConstruirSegmentosDiarios`, `TasaEnFecha`, `CalcularPeriodo` se marcaron `internal` + `InternalsVisibleTo`). Cubren retardos, faltas, descanso, horas extras, sueldo diario con cambio salarial dentro del periodo, descuento por falta/permiso sin goce, sueldo por hora, horas extras y el cálculo de fechas de periodos.
 2. **`ReporteService`:** `ObtenerResumenAsistenciaAsync` (resumen por empleado: días, faltas, retardos, horas trabajadas/extra) y `ObtenerHistorialPagosAsync` (historial de pagos por rango de fechas).
 3. **Pantalla `Reportes`:** selector de rango de fechas con resumen de asistencia e historial de pagos.
+4. **Generación automática de periodos:** `NominaService.GenerarPeriodosAsync` genera periodos (Semanal/Quincenal/Mensual) a partir de la periodicidad y días de pago del `CalendarioNomina`, omitiendo traslapes. Migración `07_CalendarioNomina_Periodicidad.sql`.
 
 ## 6. Próximos pasos inmediatos
 
 1. **Fase 7 (en espera de hardware):** cuando tengas el lector **DigitalPersona U.are.U 4500**, evaluar su SDK e implementar la app cliente en C# (bandeja del sistema + popup) que registre en `EventosAsistencia` con `Origen = 'Biometrico'`.
 2. **Definir las reglas de nómina pendientes** (ver sección 7) para dar por correcto el cálculo definitivo.
-3. **Generación automática de periodos** a partir de la periodicidad configurada en `CalendarioNomina`.
-4. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
-5. (Opcional) Dashboard con indicadores operativos y reportes de nómina por periodo.
+3. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
+4. (Opcional) Dashboard con indicadores operativos y reportes de nómina por periodo.
 
 ## 7. Reglas aún pendientes de validar (cálculo definitivo)
 
@@ -65,4 +65,3 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 - Fórmula exacta de descuento por retardo y tratamiento de retardos acumulados.
 - Criterio de redondeo de minutos/horas y centavos (actualmente `MidpointRounding.AwayFromZero`).
 - Tratamiento exacto de días de descanso obligatorio trabajados y prima vacacional conforme a LFT.
-- Generación automática de periodos a partir de la periodicidad configurada en `CalendarioNomina`.
