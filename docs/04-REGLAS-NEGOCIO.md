@@ -294,6 +294,13 @@ Se permitirá:
 
 Cuando se realice un recálculo, el sistema deberá conservar el resultado anterior y generar una nueva versión.
 
+Para conservar el desglose histórico:
+
+- Cada recálculo o ajuste genera una nueva fila en `NominaEmpleados` por `(NominaId, EmpleadoId, VersionCalculo)`; la fila anterior no se sobrescribe.
+- `DetalleNomina` no se elimina al recalcular: cada versión conserva sus propios conceptos, de modo que cualquier importe pueda rastrearse hasta la versión en que se calculó.
+- `HistorialNomina` registra versión, usuario, fecha, acción, motivo y el resumen anterior/nuevo.
+- Los pagos en `PagosNomina` permanecen vinculados a la fila `NominaEmpleados` de la versión sobre la que se hicieron, por lo que un recálculo posterior no los altera ni los reasigna.
+
 Se deberá identificar:
 
 - Usuario que realizó el cambio.
@@ -301,6 +308,11 @@ Se deberá identificar:
 - Motivo.
 - Resultado anterior.
 - Resultado nuevo.
+
+El sistema distinguirá además:
+
+- **Autorización:** una nómina calculada podrá autorizarse (`Nominas.Estado = 'Autorizada'`). Si posteriormente se recalcula o ajusta, la nómina vuelve a `Calculada` y deberá autorizarse de nuevo.
+- **Periodo pagado:** solo una nómina autorizada podrá marcar su periodo como `Pagado`; este marcado no bloquea recálculos, pero un recálculo posterior devolverá el periodo a `Calculado` para revisión.
 
 Si ya existen pagos registrados, el sistema deberá advertir sobre las diferencias entre lo pagado y el nuevo importe calculado.
 
@@ -433,3 +445,8 @@ Importe de horas extras = Cantidad de horas × Tarifa individual.
 La tarifa configurada representa el importe monetario por hora que se utilizará como dato de entrada del cálculo interno. Su tratamiento legal y posibles factores adicionales deberán verificarse antes de implementar el cálculo definitivo.
 
 El detalle de nómina deberá conservar la cantidad, tarifa e importe utilizados, de manera que los cambios posteriores en la configuración del empleado no modifiquen cálculos anteriores.
+
+La distinción de origen se conserva en `HorasExtras.Origen`:
+
+- `Automatico`: registros generados al sincronizar `AsistenciaDiaria` (`MinutosExtra`). Se crean o actualizan en cada cálculo; si el empleado deja de tener minutos extra, el registro automático se elimina.
+- `Manual`: registros capturados o ajustados por un usuario, ya sea desde la pantalla de horas extras o desde la nómina. Nunca se sobrescriben por el cálculo automático; al editarlos, el registro pasa a `Manual`.

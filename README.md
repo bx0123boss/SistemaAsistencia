@@ -35,4 +35,4 @@ Consultar la carpeta `docs/` para conocer el alcance, arquitectura, modelo de da
 
 ## Estado
 
-Proyecto en etapa de definición y diseño inicial.
+Fases 1 a 5 completadas (seguridad/auditoría, empleados y sueldos, horarios, asistencia, incidencias/permisos/vacaciones, horas extras y nómina versionada). Siguiente: Fase 6 (dashboard, reportes y pruebas).

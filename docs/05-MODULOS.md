@@ -47,13 +47,13 @@ Todos los módulos seguirán la arquitectura de `02-ARQUITECTURA.md`: Blazor par
 - **Tablas:** `Vacaciones`.
 
 ### 2.7. Horas Extras
-- **Responsabilidad:** Cálculo automático de horas extras a partir de las marcaciones y jornada asignada, con opción de edición manual de cantidad o importe en nómina y conservación de tarifa vigente aplicada.
+- **Responsabilidad:** Cálculo automático de horas extras a partir de las marcaciones y jornada asignada, con opción de edición manual de cantidad o importe en nómina y conservación de tarifa vigente aplicada. Distingue registros `Automatico` y `Manual` mediante `HorasExtras.Origen`.
 - **Páginas Blazor:** `Components/Pages/HorasExtras/` (Consulta, ConfiguracionReglas).
 - **Services:** `HorasExtrasService`.
 - **Tablas:** `ReglasHorasExtras`, `HorasExtras`, `ConfiguracionEmpleados`.
 
 ### 2.8. Nómina y Pagos
-- **Responsabilidad:** Administración del calendario compartido de nómina, generación de periodos, cálculo de percepciones y deducciones, edición/recálculo versionado sin bloqueo duro, historial y registro de pagos.
+- **Responsabilidad:** Administración del calendario compartido de nómina, generación de periodos, cálculo de percepciones y deducciones por vigencia salarial, edición/recálculo versionado sin bloqueo duro (nueva fila por `(NominaId, EmpleadoId, VersionCalculo)`), autorización, historial y registro de pagos.
 - **Páginas Blazor:** `Components/Pages/Nomina/` (Calendario, Periodos, CalculoNomina, DetalleEmpleado, HistorialVersiones, Pagos).
 - **Services:** `NominaService`.
 - **Tablas:** `CalendarioNomina`, `PeriodosNomina`, `Nominas`, `NominaEmpleados`, `ConceptosNomina`, `DetalleNomina`, `HistorialNomina`, `PagosNomina`.

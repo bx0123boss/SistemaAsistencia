@@ -340,6 +340,7 @@ Campos:
 - EmpleadoId
 - Fecha
 - Minutos
+- Origen (`Automatico` calculado desde asistencia / `Manual` capturado o ajustado)
 - ReglaHorasExtrasId
 - ImporteCalculado
 - Observaciones
@@ -415,6 +416,8 @@ Campos:
 - TotalNeto
 - FechaCalculo
 - VersionCalculo
+
+Cada recálculo o ajuste manual genera una **nueva fila** por `(NominaId, EmpleadoId, VersionCalculo)`; la fila anterior y su desglose en `DetalleNomina` se conservan para poder consultar cualquier versión histórica. Los pagos en `PagosNomina` quedan vinculados a la fila de versión sobre la que se realizaron.
 
 ### 3.22. ConceptosNomina
 

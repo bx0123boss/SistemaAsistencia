@@ -1,0 +1,208 @@
+@page "/horas-extras"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Services
+@inject HorasExtrasService HorasExtrasService
+@inject EmpleadoService EmpleadoService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Horas Extras - Sistema de Asistencia</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Horas extras</h3>
+    <div class="d-flex gap-2 align-items-center">
+        <input type="date" class="form-control" @bind="_inicio" />
+        <input type="date" class="form-control" @bind="_fin" />
+        <button class="btn btn-outline-primary text-nowrap" @onclick="CargarAsync">Consultar</button>
+        <button class="btn btn-primary text-nowrap" @onclick="CalcularDesdeAsistenciaAsync">Calcular desde asistencia</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert @(_esError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+        @_mensaje
+        <button type="button" class="btn-close" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">@(_formDto.Id == 0 ? "Registro manual de horas extras" : $"Editar registro #{_formDto.Id}")</div>
+    <div class="card-body">
+        <EditForm Model="_formDto" OnValidSubmit="GuardarManualAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Empleado</label>
+                    <InputSelect class="form-select" @bind-Value="_formDto.EmpleadoId" disabled="@(_formDto.Id > 0)">
+                        <option value="0">-- Selecciona --</option>
+                        @foreach (var e in _empleados)
+                        {
+                            <option value="@e.Id">@e.NumeroEmpleado - @e.NombreCompleto</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Fecha</label>
+                    <InputDate class="form-control" @bind-Value="_formDto.Fecha" disabled="@(_formDto.Id > 0)" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Minutos extra</label>
+                    <InputNumber class="form-control" @bind-Value="_formDto.Minutos" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Importe manual (opc.)</label>
+                    <InputNumber class="form-control" @bind-Value="_formDto.ImporteManual" />
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-success w-100">Guardar</button>
+                    @if (_formDto.Id > 0)
+                    {
+                        <button type="button" class="btn btn-secondary" @onclick="LimpiarForm">Cancelar</button>
+                    }
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Observaciones</label>
+                    <InputText class="form-control" @bind-Value="_formDto.Observaciones" />
+                </div>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <p class="text-muted">Cargando...</p>
+}
+else if (_lista.Count == 0)
+{
+    <div class="alert alert-info">No hay horas extras registradas en este rango de fechas.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Empleado</th>
+                    <th>Minutos (Horas)</th>
+                    <th>Tarifa vigente</th>
+                    <th>Importe</th>
+                    <th>Origen</th>
+                    <th>Observaciones</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in _lista)
+                {
+                    <tr>
+                        <td>@item.Fecha.ToString("yyyy-MM-dd")</td>
+                        <td>@item.NumeroEmpleado - @item.NombreEmpleado</td>
+                        <td>@item.Minutos min (@((item.Minutos / 60m).ToString("0.##")) h)</td>
+                        <td>@item.TarifaVigente.ToString("C2")</td>
+                        <td><strong>@item.ImporteCalculado.ToString("C2")</strong></td>
+                        <td><span class="badge @(item.EsManual ? "bg-primary" : "bg-secondary")">@item.Origen</span></td>
+                        <td class="small">@(item.Observaciones ?? "-")</td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => Editar(item)">Editar</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private DateTime _inicio = DateTime.Today.AddDays(-14);
+    private DateTime _fin = DateTime.Today;
+    private List<EmpleadoListadoDto> _empleados = new();
+    private List<HoraExtraListadoDto> _lista = new();
+    private HoraExtraGuardarDto _formDto = new();
+    private bool _cargando = true;
+    private string? _mensaje;
+    private bool _esError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _empleados = await EmpleadoService.ObtenerTodosAsync(null, true);
+        LimpiarForm();
+        await CargarAsync();
+    }
+
+    private void LimpiarForm()
+    {
+        _formDto = new HoraExtraGuardarDto
+        {
+            EmpleadoId = _empleados.FirstOrDefault()?.Id ?? 0,
+            Fecha = DateTime.Today
+        };
+    }
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _lista = await HorasExtrasService.ObtenerPorRangoAsync(_inicio, _fin);
+        _cargando = false;
+    }
+
+    private async Task<int?> ObtenerOperadorIdAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(rawId, out int uid) ? uid : null;
+    }
+
+    private async Task CalcularDesdeAsistenciaAsync()
+    {
+        try
+        {
+            int generados = await HorasExtrasService.CalcularDesdeAsistenciaAsync(_inicio, _fin, await ObtenerOperadorIdAsync());
+            _mensaje = $"Se calcularon {generados} registros de horas extras desde asistencia.";
+            _esError = false;
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private void Editar(HoraExtraListadoDto item)
+    {
+        _formDto = new HoraExtraGuardarDto
+        {
+            Id = item.Id,
+            EmpleadoId = item.EmpleadoId,
+            Fecha = item.Fecha,
+            Minutos = item.Minutos,
+            ReglaHorasExtrasId = item.ReglaHorasExtrasId,
+            ImporteManual = item.ImporteCalculado,
+            Observaciones = item.Observaciones
+        };
+        _mensaje = null;
+    }
+
+    private async Task GuardarManualAsync()
+    {
+        try
+        {
+            await HorasExtrasService.GuardarManualAsync(_formDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Registro de horas extras guardado.";
+            _esError = false;
+            LimpiarForm();
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+}

@@ -1,0 +1,737 @@
+@page "/nomina"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos")]
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
+@using SistemaAsistencia.Web.Services
+@inject NominaService NominaService
+@inject HorasExtrasService HorasExtrasService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Nómina Versionada - Sistema de Asistencia</PageTitle>
+
+<h3 class="mb-3">Nómina y pagos</h3>
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert @(_esError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+        @_mensaje
+        <button type="button" class="btn-close" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold">Nuevo periodo de nómina</div>
+            <div class="card-body">
+                <EditForm Model="_periodoDto" OnValidSubmit="CrearPeriodoAsync">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-3">
+                            <label class="form-label">Inicio</label>
+                            <InputDate class="form-control" @bind-Value="_periodoDto.FechaInicio" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Fin</label>
+                            <InputDate class="form-control" @bind-Value="_periodoDto.FechaFin" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Fecha pago</label>
+                            <InputDate class="form-control" @bind-Value="_periodoDto.FechaPago" />
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-primary w-100">Crear periodo</button>
+                        </div>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold">Seleccionar periodo y calcular / recalcular</div>
+            <div class="card-body">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label">Periodo</label>
+                        <select class="form-select" value="@_periodoSeleccionadoId" @onchange="OnPeriodoChangedAsync">
+                            <option value="0">-- Selecciona --</option>
+                            @foreach (var p in _periodos)
+                            {
+                                <option value="@p.Id">@p.FechaInicio:yyyy-MM-dd al @p.FechaFin:yyyy-MM-dd (@p.Estado)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Motivo de cálculo / recálculo</label>
+                        <input class="form-control" @bind="_motivoCalculo" placeholder="Ej. Cálculo inicial" />
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-success w-100" disabled="@(_periodoSeleccionadoId == 0)" @onclick="CalcularNominaAsync">
+                            @(_resumen is null ? "Calcular" : "Recalcular")
+                        </button>
+                    </div>
+                </div>
+                <div class="small text-muted mt-2">
+                    Al calcular se sincronizan las horas extras automáticas desde la asistencia y, si ya existía un cálculo, se genera una nueva versión sin borrar la anterior.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_resumen is not null)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
+            <span><strong>Resumen de nómina</strong> (actual v@_resumen.VersionActual)</span>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <span class="badge @(_resumen.Estado == "Autorizada" ? "bg-success" : "bg-secondary")">Nómina: @_resumen.Estado</span>
+                <span class="badge @(_resumen.EstadoPeriodo == "Pagado" ? "bg-success" : "bg-warning text-dark")">Periodo: @_resumen.EstadoPeriodo</span>
+                <button class="btn btn-sm btn-outline-primary"
+                        disabled="@(_resumen.Estado == "Autorizada" || _versionConsulta != _resumen.VersionActual)"
+                        @onclick="AutorizarNominaAsync">Autorizar</button>
+                <button class="btn btn-sm btn-outline-success"
+                        disabled="@(_resumen.Estado != "Autorizada" || _resumen.EstadoPeriodo == "Pagado")"
+                        @onclick="MarcarPeriodoPagadoAsync">Marcar pagado</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row align-items-end mb-3">
+                <div class="col-md-4">
+                    <label class="form-label">Versión a consultar</label>
+                    <select class="form-select" value="@_versionConsulta" @onchange="OnVersionChangedAsync">
+                        @foreach (var v in _versiones)
+                        {
+                            <option value="@v.Version">v@v.Version · @v.Accion · @v.Fecha.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-8">
+                    @if (_versionConsulta != _resumen.VersionActual)
+                    {
+                        <div class="alert alert-info py-1 mb-0 small">
+                            Estás viendo una versión histórica. La versión actual es v@_resumen.VersionActual.
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="row text-center mb-3">
+                <div class="col-md-4">
+                    <div class="text-muted small">Total Percepciones (v@_versionConsulta)</div>
+                    <div class="fs-5 fw-bold text-success">@TotalPercepcionesVersion.ToString("C2")</div>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-muted small">Total Deducciones (v@_versionConsulta)</div>
+                    <div class="fs-5 fw-bold text-danger">@TotalDeduccionesVersion.ToString("C2")</div>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-muted small">Total Neto (v@_versionConsulta)</div>
+                    <div class="fs-5 fw-bold">@TotalNetoVersion.ToString("C2")</div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle">
+                    <thead>
+                        <tr>
+                            <th>Empleado</th>
+                            <th>Sueldo Base</th>
+                            <th>Percepciones</th>
+                            <th>Deducciones</th>
+                            <th>Neto</th>
+                            <th>Pagado</th>
+                            <th>Diferencia</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var emp in _empleadosNomina)
+                        {
+                            <tr>
+                                <td>@emp.NumeroEmpleado - @emp.NombreEmpleado</td>
+                                <td>@emp.SueldoBase.ToString("C2")</td>
+                                <td>@emp.TotalPercepciones.ToString("C2")</td>
+                                <td>@emp.TotalDeducciones.ToString("C2")</td>
+                                <td><strong>@emp.TotalNeto.ToString("C2")</strong></td>
+                                <td>@emp.TotalPagado.ToString("C2")</td>
+                                <td>
+                                    @emp.Diferencia.ToString("C2")
+                                    @if (emp.TieneAdvertenciaPago)
+                                    {
+                                        <span class="badge bg-warning text-dark ms-1">Diferencia con pagos</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => VerDetalleAsync(emp)">Desglose / HE</button>
+                                    <button class="btn btn-sm btn-outline-success"
+                                            disabled="@(_versionConsulta != _resumen.VersionActual)"
+                                            @onclick="() => AbrirPago(emp)">Pagar</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    @if (_empSeleccionado is not null)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header fw-semibold">Desglose de @_empSeleccionado.NumeroEmpleado - @_empSeleccionado.NombreEmpleado</div>
+            <div class="card-body">
+                <table class="table table-sm table-bordered mb-3">
+                    <thead>
+                        <tr>
+                            <th>Concepto</th>
+                            <th>Tipo</th>
+                            <th>Descripción</th>
+                            <th>Cantidad</th>
+                            <th>Unitario</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in _detalles)
+                        {
+                            <tr>
+                                <td>@d.ConceptoNombre</td>
+                                <td><span class="badge @(d.TipoConcepto == "Percepcion" ? "bg-success" : "bg-danger")">@d.TipoConcepto</span></td>
+                                <td>@d.Descripcion</td>
+                                <td>@d.Cantidad.ToString("0.##")</td>
+                                <td>@d.ImporteUnitario.ToString("C2")</td>
+                                <td>@d.ImporteTotal.ToString("C2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+                <h6>Agregar ajuste o bonificación manual (genera nueva versión)</h6>
+                <EditForm Model="_ajusteDto" OnValidSubmit="AgregarAjusteAsync">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-3">
+                            <label class="form-label">Concepto</label>
+                            <InputSelect class="form-select" @bind-Value="_ajusteDto.ConceptoNominaId">
+                                @foreach (var c in _conceptos)
+                                {
+                                    <option value="@c.Id">@c.Nombre (@c.TipoConcepto)</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Descripción</label>
+                            <InputText class="form-control" @bind-Value="_ajusteDto.Descripcion" />
+                        </div>
+                        <div class="col-md-1">
+                            <label class="form-label">Cant.</label>
+                            <InputNumber class="form-control" @bind-Value="_ajusteDto.Cantidad" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Importe</label>
+                            <InputNumber class="form-control" @bind-Value="_ajusteDto.ImporteUnitario" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Motivo</label>
+                            <InputText class="form-control" @bind-Value="_ajusteDto.Motivo" />
+                        </div>
+                        <div class="col-md-1">
+                            <button type="submit" class="btn btn-primary w-100">+</button>
+                        </div>
+                    </div>
+                </EditForm>
+
+                <h6 class="mt-4">Horas extras del periodo</h6>
+                @if (_horasExtrasEmpleado.Count == 0)
+                {
+                    <p class="text-muted small mb-2">Sin registros de horas extras en este periodo.</p>
+                }
+                else
+                {
+                    <table class="table table-sm table-bordered mb-2">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Minutos (Horas)</th>
+                                <th>Tarifa vigente</th>
+                                <th>Importe</th>
+                                <th>Origen</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var he in _horasExtrasEmpleado)
+                            {
+                                <tr>
+                                    <td>@he.Fecha.ToString("yyyy-MM-dd")</td>
+                                    <td>@he.Minutos min (@((he.Minutos / 60m).ToString("0.##")) h)</td>
+                                    <td>@he.TarifaVigente.ToString("C2")</td>
+                                    <td>@he.ImporteCalculado.ToString("C2")</td>
+                                    <td><span class="badge @(he.EsManual ? "bg-primary" : "bg-secondary")">@he.Origen</span></td>
+                                    <td class="text-end">
+                                        <button class="btn btn-sm btn-outline-primary" @onclick="() => EditarHoraExtra(he)">Editar</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+
+                <button class="btn btn-sm btn-outline-primary mb-2" @onclick="NuevaHoraExtra">+ Horas extras (ajuste manual)</button>
+
+                @if (_heDto is not null)
+                {
+                    <EditForm Model="_heDto" OnValidSubmit="GuardarHoraExtraAsync">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" />
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-2">
+                                <label class="form-label">Fecha</label>
+                                <InputDate class="form-control" @bind-Value="_heDto.Fecha" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Minutos</label>
+                                <InputNumber class="form-control" @bind-Value="_heDto.Minutos" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Importe (opc.)</label>
+                                <InputNumber class="form-control" @bind-Value="_heDto.ImporteManual" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Observaciones</label>
+                                <InputText class="form-control" @bind-Value="_heDto.Observaciones" />
+                            </div>
+                            <div class="col-md-3 d-flex gap-2">
+                                <button type="submit" class="btn btn-success w-100">Guardar y recalcular</button>
+                                <button type="button" class="btn btn-secondary" @onclick="() => _heDto = null">Cancelar</button>
+                            </div>
+                        </div>
+                    </EditForm>
+                }
+            </div>
+        </div>
+    }
+
+    @if (_mostrarPago)
+    {
+        <div class="card shadow-sm border-success mb-4">
+            <div class="card-header bg-success-subtle fw-semibold">Registrar pago a @_pagoNombreEmpleado</div>
+            <div class="card-body">
+                <EditForm Model="_pagoDto" OnValidSubmit="RegistrarPagoAsync">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-2">
+                            <label class="form-label">Fecha pago</label>
+                            <InputDate class="form-control" @bind-Value="_pagoDto.FechaPago" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Importe</label>
+                            <InputNumber class="form-control" @bind-Value="_pagoDto.Importe" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Método</label>
+                            <InputText class="form-control" @bind-Value="_pagoDto.MetodoPago" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Referencia</label>
+                            <InputText class="form-control" @bind-Value="_pagoDto.Referencia" />
+                        </div>
+                        <div class="col-md-3 d-flex gap-2">
+                            <button type="submit" class="btn btn-success w-100">Registrar pago</button>
+                            <button type="button" class="btn btn-secondary" @onclick="() => _mostrarPago = false">Cancelar</button>
+                        </div>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card shadow-sm">
+                <div class="card-header fw-semibold">Pagos registrados (@_pagos.Count)</div>
+                <div class="card-body">
+                    <table class="table table-sm table-striped mb-0">
+                        <thead>
+                            <tr>
+                                <th>Empleado</th>
+                                <th>Fecha</th>
+                                <th>Importe</th>
+                                <th>Método</th>
+                                <th>Ref.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var pg in _pagos)
+                            {
+                                <tr>
+                                    <td>@pg.NumeroEmpleado - @pg.NombreEmpleado</td>
+                                    <td>@pg.FechaPago.ToString("yyyy-MM-dd")</td>
+                                    <td>@pg.Importe.ToString("C2")</td>
+                                    <td>@pg.MetodoPago</td>
+                                    <td>@(pg.Referencia ?? "-")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card shadow-sm">
+                <div class="card-header fw-semibold">Historial de versiones (HistorialNomina)</div>
+                <div class="card-body">
+                    <table class="table table-sm table-striped mb-0">
+                        <thead>
+                            <tr>
+                                <th>Ver.</th>
+                                <th>Acción</th>
+                                <th>Motivo</th>
+                                <th>Usuario</th>
+                                <th>Fecha</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var h in _historial)
+                            {
+                                <tr>
+                                    <td>v@h.Version</td>
+                                    <td>@h.Accion</td>
+                                    <td>@h.Motivo</td>
+                                    <td>@(h.UsuarioNombre ?? "-")</td>
+                                    <td>@h.Fecha.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<PeriodoNomina> _periodos = new();
+    private List<ConceptoNomina> _conceptos = new();
+    private PeriodoNominaCrearDto _periodoDto = new();
+    private int _periodoSeleccionadoId;
+    private string _motivoCalculo = "Cálculo inicial";
+
+    private NominaResumenDto? _resumen;
+    private int? _versionConsulta;
+    private List<NominaEmpleadoListadoDto> _empleadosNomina = new();
+    private List<HistorialNominaRegistro> _historial = new();
+    private List<PagoNominaListadoDto> _pagos = new();
+
+    private NominaEmpleadoListadoDto? _empSeleccionado;
+    private List<DetalleNominaDto> _detalles = new();
+    private List<HoraExtraListadoDto> _horasExtrasEmpleado = new();
+    private AjusteDetalleNominaDto _ajusteDto = new();
+    private HoraExtraGuardarDto? _heDto;
+
+    private bool _mostrarPago;
+    private string _pagoNombreEmpleado = string.Empty;
+    private PagoNominaCrearDto _pagoDto = new();
+
+    private string? _mensaje;
+    private bool _esError;
+
+    private decimal TotalPercepcionesVersion => _empleadosNomina.Sum(e => e.TotalPercepciones);
+    private decimal TotalDeduccionesVersion => _empleadosNomina.Sum(e => e.TotalDeducciones);
+    private decimal TotalNetoVersion => _empleadosNomina.Sum(e => e.TotalNeto);
+
+    private List<HistorialNominaRegistro> _versiones =>
+        _historial
+            .GroupBy(h => h.Version)
+            .Select(g => g.OrderBy(x => x.Id).First())
+            .OrderByDescending(v => v.Version)
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var calendarios = await NominaService.ObtenerCalendariosAsync();
+        _periodoDto.CalendarioNominaId = calendarios.FirstOrDefault()?.Id ?? 1;
+        _conceptos = await NominaService.ObtenerConceptosActivosAsync();
+        await CargarPeriodosAsync();
+    }
+
+    private async Task CargarPeriodosAsync()
+    {
+        _periodos = await NominaService.ObtenerPeriodosAsync();
+        if (_periodoSeleccionadoId == 0 && _periodos.Count > 0)
+        {
+            _periodoSeleccionadoId = _periodos[0].Id;
+            await CargarResumenNominaAsync();
+        }
+    }
+
+    private async Task OnPeriodoChangedAsync(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int pid))
+        {
+            _periodoSeleccionadoId = pid;
+            _empSeleccionado = null;
+            _mostrarPago = false;
+            _versionConsulta = null;
+            await CargarResumenNominaAsync();
+        }
+    }
+
+    private async Task CargarResumenNominaAsync()
+    {
+        if (_periodoSeleccionadoId == 0)
+        {
+            _resumen = null;
+            _empleadosNomina.Clear();
+            _historial.Clear();
+            _pagos.Clear();
+            return;
+        }
+
+        _resumen = await NominaService.ObtenerResumenPorPeriodoAsync(_periodoSeleccionadoId);
+        if (_resumen is not null)
+        {
+            _historial = await NominaService.ObtenerHistorialNominaAsync(_resumen.Id);
+            _pagos = await NominaService.ObtenerPagosAsync(_resumen.Id);
+
+            if (_versionConsulta is null || !_historial.Any(h => h.Version == _versionConsulta))
+                _versionConsulta = _resumen.VersionActual;
+
+            _empleadosNomina = await NominaService.ObtenerEmpleadosNominaAsync(_resumen.Id, _versionConsulta);
+        }
+        else
+        {
+            _empleadosNomina.Clear();
+            _historial.Clear();
+            _pagos.Clear();
+            _versionConsulta = null;
+        }
+    }
+
+    private async Task OnVersionChangedAsync(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int version) && _resumen is not null)
+        {
+            _versionConsulta = version;
+            _empSeleccionado = null;
+            _heDto = null;
+            _empleadosNomina = await NominaService.ObtenerEmpleadosNominaAsync(_resumen.Id, version);
+        }
+    }
+
+    private async Task<int?> ObtenerOperadorIdAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(rawId, out int uid) ? uid : null;
+    }
+
+    private async Task CrearPeriodoAsync()
+    {
+        try
+        {
+            int id = await NominaService.CrearPeriodoAsync(_periodoDto, await ObtenerOperadorIdAsync());
+            _periodoSeleccionadoId = id;
+            _versionConsulta = null;
+            _mensaje = "Periodo de nómina creado.";
+            _esError = false;
+            await CargarPeriodosAsync();
+            await CargarResumenNominaAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private async Task CalcularNominaAsync()
+    {
+        try
+        {
+            await NominaService.CalcularORecalcularNominaAsync(_periodoSeleccionadoId, _motivoCalculo, await ObtenerOperadorIdAsync());
+            _mensaje = "Nómina calculada y versionada correctamente.";
+            _esError = false;
+            _empSeleccionado = null;
+            _versionConsulta = null;
+            await CargarPeriodosAsync();
+            await CargarResumenNominaAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private async Task VerDetalleAsync(NominaEmpleadoListadoDto emp)
+    {
+        _empSeleccionado = emp;
+        _detalles = await NominaService.ObtenerDetalleEmpleadoAsync(emp.Id);
+        _heDto = null;
+        _ajusteDto = new AjusteDetalleNominaDto
+        {
+            NominaEmpleadoId = emp.Id,
+            ConceptoNominaId = _conceptos.FirstOrDefault()?.Id ?? 1,
+            Cantidad = 1m
+        };
+
+        if (_resumen is not null)
+            _horasExtrasEmpleado = await HorasExtrasService.ObtenerPorRangoAsync(_resumen.FechaInicio, _resumen.FechaFin, emp.EmpleadoId);
+    }
+
+    private async Task AgregarAjusteAsync()
+    {
+        try
+        {
+            int? empleadoId = _empSeleccionado?.EmpleadoId;
+            await NominaService.AgregarConceptoManualAsync(_ajusteDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Ajuste agregado y nueva versión registrada en HistorialNomina.";
+            _esError = false;
+            _versionConsulta = null;
+            await CargarResumenNominaAsync();
+            if (empleadoId.HasValue)
+            {
+                var emp = _empleadosNomina.FirstOrDefault(e => e.EmpleadoId == empleadoId.Value);
+                if (emp is not null)
+                    await VerDetalleAsync(emp);
+            }
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private void NuevaHoraExtra()
+    {
+        if (_empSeleccionado is null || _resumen is null)
+            return;
+
+        _heDto = new HoraExtraGuardarDto
+        {
+            EmpleadoId = _empSeleccionado.EmpleadoId,
+            Fecha = _resumen.FechaFin,
+            Observaciones = "Ajuste manual desde nómina."
+        };
+    }
+
+    private void EditarHoraExtra(HoraExtraListadoDto item)
+    {
+        _heDto = new HoraExtraGuardarDto
+        {
+            Id = item.Id,
+            EmpleadoId = item.EmpleadoId,
+            Fecha = item.Fecha,
+            Minutos = item.Minutos,
+            ReglaHorasExtrasId = item.ReglaHorasExtrasId,
+            ImporteManual = item.ImporteCalculado,
+            Observaciones = item.Observaciones
+        };
+    }
+
+    private async Task GuardarHoraExtraAsync()
+    {
+        if (_heDto is null || _resumen is null)
+            return;
+
+        try
+        {
+            int empleadoId = _heDto.EmpleadoId;
+            await HorasExtrasService.GuardarManualAsync(_heDto, await ObtenerOperadorIdAsync());
+            await NominaService.CalcularORecalcularNominaAsync(_resumen.PeriodoNominaId, "Ajuste manual de horas extras", await ObtenerOperadorIdAsync());
+
+            _mensaje = "Horas extras actualizadas. Se generó una nueva versión de nómina.";
+            _esError = false;
+            _heDto = null;
+            _versionConsulta = null;
+            await CargarResumenNominaAsync();
+
+            var emp = _empleadosNomina.FirstOrDefault(e => e.EmpleadoId == empleadoId);
+            if (emp is not null)
+                await VerDetalleAsync(emp);
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private async Task AutorizarNominaAsync()
+    {
+        if (_resumen is null)
+            return;
+
+        try
+        {
+            await NominaService.AutorizarNominaAsync(_resumen.Id, await ObtenerOperadorIdAsync());
+            _mensaje = "Nómina autorizada.";
+            _esError = false;
+            await CargarResumenNominaAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private async Task MarcarPeriodoPagadoAsync()
+    {
+        if (_resumen is null)
+            return;
+
+        try
+        {
+            await NominaService.MarcarPeriodoPagadoAsync(_resumen.PeriodoNominaId, await ObtenerOperadorIdAsync());
+            _mensaje = "Periodo marcado como pagado.";
+            _esError = false;
+            await CargarResumenNominaAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private void AbrirPago(NominaEmpleadoListadoDto emp)
+    {
+        _pagoNombreEmpleado = $"{emp.NumeroEmpleado} - {emp.NombreEmpleado}";
+        _pagoDto = new PagoNominaCrearDto
+        {
+            NominaEmpleadoId = emp.Id,
+            FechaPago = DateTime.Today,
+            Importe = emp.Diferencia > 0 ? emp.Diferencia : emp.TotalNeto
+        };
+        _mostrarPago = true;
+    }
+
+    private async Task RegistrarPagoAsync()
+    {
+        try
+        {
+            await NominaService.RegistrarPagoAsync(_pagoDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Pago registrado correctamente.";
+            _esError = false;
+            _mostrarPago = false;
+            await CargarResumenNominaAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+}

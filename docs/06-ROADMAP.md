@@ -34,9 +34,9 @@ El desarrollo se ejecutará por fases incrementales. Cada fase deberá compilar,
 - [x] Integración de justificaciones, descansos obligatorios y días otorgados por la empresa en el cálculo de `AsistenciaDiaria`.
 
 ## Fase 5 - Horas Extras y Nómina Versionada
-- [ ] Tablas `ReglasHorasExtras`, `HorasExtras`, `CalendarioNomina`, `PeriodosNomina`, `Nominas`, `NominaEmpleados`, `ConceptosNomina`, `DetalleNomina`, `HistorialNomina`, `PagosNomina`.
-- [ ] `HorasExtrasService`: cálculo automático desde asistencia + soporte para edición manual.
-- [ ] `NominaService`: cálculo sobre calendario compartido, edición/recálculo sin bloqueo duro, versionado en `HistorialNomina`, advertencia de diferencias cuando ya existan pagos y registro de `PagosNomina`.
+- [x] Tablas `ReglasHorasExtras`, `HorasExtras`, `CalendarioNomina`, `PeriodosNomina`, `Nominas`, `NominaEmpleados`, `ConceptosNomina`, `DetalleNomina`, `HistorialNomina`, `PagosNomina`.
+- [x] `HorasExtrasService`: cálculo automático desde asistencia (con `Origen = 'Automatico'`) + soporte para edición manual (`Origen = 'Manual'`).
+- [x] `NominaService`: cálculo sobre calendario compartido, edición/recálculo sin bloqueo duro, versionado por `(NominaId, EmpleadoId, VersionCalculo)` sin borrar el desglose anterior, autorización, advertencia de diferencias cuando ya existan pagos y registro de `PagosNomina`.
 
 ## Fase 6 - Dashboard, Reportes y Pruebas
 - [ ] `ReporteService` y vistas de reportes operativos y de nómina.

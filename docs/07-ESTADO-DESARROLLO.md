@@ -1,18 +1,20 @@
 # 07 - Estado del desarrollo
 
-**Última actualización:** 2026-12-12  
-**Fase actual:** Fase 4 completada - Listo para Fase 5 (Horas Extras y Nómina Versionada)
+**Última actualización:** 2026-12-12
+**Fase actual:** Fase 5 completada - Listo para Fase 6 (Dashboard, Reportes y Pruebas)
 
 ---
 
 ## 1. Resumen ejecutivo
 
-El proyecto se encuentra en etapa de definición y arranque técnico. La arquitectura base (`.NET 10`, Blazor Interactive Server, SQL Server, ADO.NET con `Microsoft.Data.SqlClient` y capa de Services) y las reglas de negocio principales ya están documentadas.
+La arquitectura base y los módulos de Seguridad/Auditoría, Empleados y Sueldos, Horarios, Asistencia, Incidencias/Permisos/Días no laborados, Vacaciones, Horas Extras y Nómina Versionada ya están implementados, compilan y se integran entre sí. El acceso a datos se realiza exclusivamente con ADO.NET (`Microsoft.Data.SqlClient`) mediante Services.
+
+Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible en el entorno). El retarget a .NET 10 LTS se documenta como pendiente de entorno cuando se instale el SDK correspondiente.
 
 ## 2. Decisiones confirmadas
 
-1. **Nómina editable sin bloqueo duro:** La nómina permanece editable/recalculable mediante versionado e historial en `HistorialNomina`. Los pagos ya registrados en `PagosNomina` no se alteran automáticamente.
-2. **Horas extras:** Se calculan automáticamente a partir de la asistencia y la tarifa vigente del empleado, con opción de edición manual de cantidad o importe en la nómina.
+1. **Nómina editable sin bloqueo duro:** La nómina permanece editable/recalculable mediante versionado. Cada recálculo o ajuste genera una nueva fila en `NominaEmpleados` por `(NominaId, EmpleadoId, VersionCalculo)` sin borrar el desglose anterior, y se registra en `HistorialNomina`. Los pagos ya registrados en `PagosNomina` no se alteran ni se reasignan.
+2. **Horas extras:** Se calculan automáticamente a partir de la asistencia (`AsistenciaDiaria.MinutosExtra`) con `HorasExtras.Origen = 'Automatico'`, y pueden editarse manualmente (`Origen = 'Manual'`) desde la pantalla de horas extras o desde la nómina.
 3. **Calendario compartido:** Todos los empleados comparten un mismo calendario de nómina (`CalendarioNomina`).
 4. **Acceso a datos:** Exclusivamente ADO.NET (`Microsoft.Data.SqlClient`) sin Entity Framework Core.
 5. **Estructura de carpetas real:** Scripts SQL en `Database/` (`Tables/`, `Seeds/`, `Views/`, `StoredProcedures/`) y pruebas en `test/`.
@@ -21,27 +23,37 @@ El proyecto se encuentra en etapa de definición y arranque técnico. La arquite
 
 | Módulo | Base de datos | Service | UI Blazor | Estado |
 | :--- | :---: | :---: | :---: | :--- |
-| Base técnica (`Conexion.cs`, DI) | Lista (`SistemaAsistenciaDB` limpia) | Listo (`Data/Conexion.cs`) | N/A | Completado |
+| Base técnica (`Conexion.cs`, DI) | Lista | Listo (`Data/Conexion.cs`) | N/A | Completado |
 | Seguridad y Auditoría | Listo (`01_Seguridad_Y_Auditoria.sql`) | Listo (`AuthService`, `UsuarioService`, `AuditoriaService`) | Listo (`Login`, `Usuarios`, `Auditoria`) | Completado |
 | Empleados y Sueldos | Listo (`02_Empleados_Y_Horarios.sql`) | Listo (`EmpleadoService`) | Listo (`Empleados`, `EmpleadoDetalle`) | Completado |
 | Horarios y Asignaciones | Listo (`02_Empleados_Y_Horarios.sql`) | Listo (`HorarioService`) | Listo (`Horarios`, `EmpleadoDetalle`) | Completado |
 | Asistencia Manual | Listo (`03_Asistencia.sql`) | Listo (`AsistenciaService`) | Listo (`Asistencia`, `Inconsistencias`) | Completado |
 | Incidencias / Permisos / Días no laborados | Listo (`04_Incidencias_Y_Vacaciones.sql`) | Listo (`IncidenciaService`) | Listo (`Incidencias`, `Permisos`, `DiasNoLaborados`) | Completado |
 | Vacaciones | Listo (`04_Incidencias_Y_Vacaciones.sql`) | Listo (`VacacionesService`) | Listo (`Vacaciones`) | Completado |
-| Horas Extras | Pendiente | Pendiente | Pendiente | No iniciado |
-| Nómina y Pagos | Pendiente | Pendiente | Pendiente | No iniciado |
+| Horas Extras | Listo (`05_HorasExtras_Y_Nomina.sql`) | Listo (`HorasExtrasService`) | Listo (`HorasExtras`) | Completado |
+| Nómina y Pagos | Listo (`05_HorasExtras_Y_Nomina.sql` + `06_Nomina_Versionado_Y_HorasExtras_Origen.sql`) | Listo (`NominaService`) | Listo (`Nomina`) | Completado |
 | Dashboard y Reportes | Pendiente | Pendiente | Pendiente | No iniciado |
 | Lector USB (U.are.U 4500) | Pendiente | Pendiente | Pendiente | Fase futura |
 
-## 4. Próximos pasos inmediatos
+## 4. Lo que se corrigió/cerró en Fase 5
 
-1. Validar las reglas pendientes de nómina (tolerancias, fórmula de descuento por retardo, redondeo y tratamiento de días festivos trabajados / prima vacacional) antes de cerrar la **Fase 5 (Horas Extras y Nómina Versionada)**.
-2. Crear los scripts SQL de la Fase 5 en `Database/Tables/` (`ReglasHorasExtras`, `HorasExtras`, `CalendarioNomina`, `PeriodosNomina`, `Nominas`, `NominaEmpleados`, `ConceptosNomina`, `DetalleNomina`, `HistorialNomina`, `PagosNomina`).
-3. Implementar `HorasExtrasService` y `NominaService` (versionado en `HistorialNomina` y pagos en `PagosNomina`).
+1. **Versionado real:** `NominaEmpleados` ya no se sobrescribe. Cada cálculo/ajuste inserta una nueva fila por versión y `DetalleNomina` conserva el desglose de cada versión. Se puede consultar cualquier versión histórica desde la pantalla de Nómina.
+2. **Horas extras automáticas integradas al cálculo:** `NominaService` sincroniza `HorasExtrasService.CalcularDesdeAsistenciaAsync` antes de calcular, y distingue registros automáticos de manuales (`HorasExtras.Origen`).
+3. **Edición manual de horas extras desde la nómina:** en el desglose del empleado se pueden agregar o editar horas extras; el guardado genera una nueva versión de nómina.
+4. **Cambios salariales dentro del periodo:** el sueldo ordinario se calcula por tramos de vigencia de `HistorialSueldos`, tanto para sueldo diario como por hora.
+5. **Autorización y cierre:** `AutorizarNominaAsync` marca la nómina como `Autorizada`; `MarcarPeriodoPagadoAsync` marca el periodo como `Pagado` (requiere nómina autorizada). Un recálculo posterior devuelve la nómina a `Calculada` y el periodo a `Calculado` para revisión.
+6. **Advertencia de diferencias:** la lista de empleados muestra lo pagado y la diferencia frente al neto de la versión consultada, incluyendo pagos hechos sobre versiones anteriores.
 
-## 5. Reglas pendientes de validar antes de Fase 5
+## 5. Próximos pasos inmediatos
+
+1. **Fase 6:** implementar `ReporteService` y vistas de reportes operativos y de nómina.
+2. Crear el proyecto de pruebas unitarias en `test/` para retardos, faltas, cambios salariales dentro del periodo, horas extras y recálculo versionado.
+3. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
+
+## 6. Reglas aún pendientes de validar (cálculo definitivo)
 
 - Minutos exactos de tolerancia por defecto para retardos.
 - Fórmula exacta de descuento por retardo y tratamiento de retardos acumulados.
-- Criterio de redondeo de minutos/horas y centavos.
+- Criterio de redondeo de minutos/horas y centavos (actualmente `MidpointRounding.AwayFromZero`).
 - Tratamiento exacto de días de descanso obligatorio trabajados y prima vacacional conforme a LFT.
+- Generación automática de periodos a partir de la periodicidad configurada en `CalendarioNomina`.
