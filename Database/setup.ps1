@@ -29,7 +29,8 @@ $tablas = @(
     "04_Incidencias_Y_Vacaciones",
     "05_HorasExtras_Y_Nomina",
     "06_Nomina_Versionado_Y_HorasExtras_Origen",
-    "07_CalendarioNomina_Periodicidad"
+    "07_CalendarioNomina_Periodicidad",
+    "08_ConfiguracionSistema"
 )
 
 $semillas = @(

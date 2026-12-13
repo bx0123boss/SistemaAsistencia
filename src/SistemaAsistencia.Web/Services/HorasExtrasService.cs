@@ -49,6 +49,94 @@ public class HorasExtrasService
         return lista;
     }
 
+    public async Task<List<ReglaHorasExtras>> ObtenerTodasReglasAsync()
+    {
+        var lista = new List<ReglaHorasExtras>();
+        const string sql = @"
+            SELECT Id, Nombre, Descripcion, FactorPago, LimiteHoras, FechaInicioVigencia, FechaFinVigencia, Activo
+            FROM dbo.ReglasHorasExtras
+            ORDER BY FechaInicioVigencia DESC, Id DESC;";
+
+        await using var con = await _conexion.AbrirConexionAsync();
+        await using var cmd = new SqlCommand(sql, con);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            lista.Add(new ReglaHorasExtras
+            {
+                Id = reader.GetInt32(0),
+                Nombre = reader.GetString(1),
+                Descripcion = reader.IsDBNull(2) ? null : reader.GetString(2),
+                FactorPago = reader.GetDecimal(3),
+                LimiteHoras = reader.IsDBNull(4) ? null : reader.GetDecimal(4),
+                FechaInicioVigencia = reader.GetDateTime(5),
+                FechaFinVigencia = reader.IsDBNull(6) ? null : reader.GetDateTime(6),
+                Activo = reader.GetBoolean(7)
+            });
+        }
+
+        return lista;
+    }
+
+    /// <summary>
+    /// Crea o actualiza una regla de horas extras.
+    /// </summary>
+    public async Task<int> GuardarReglaAsync(ReglaHorasExtrasGuardarDto dto, int? operadorId)
+    {
+        await using var con = await _conexion.AbrirConexionAsync();
+
+        int id = dto.Id;
+        if (id == 0)
+        {
+            const string sqlIns = @"
+                INSERT INTO dbo.ReglasHorasExtras
+                    (Nombre, Descripcion, FactorPago, LimiteHoras, FechaInicioVigencia, FechaFinVigencia, Activo)
+                OUTPUT INSERTED.Id
+                VALUES
+                    (@Nombre, @Descripcion, @Factor, @Limite, @Inicio, @Fin, @Activo);";
+
+            await using var cmd = new SqlCommand(sqlIns, con);
+            cmd.Parameters.AddWithValue("@Nombre", dto.Nombre.Trim());
+            cmd.Parameters.AddWithValue("@Descripcion", (object?)dto.Descripcion ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@Factor", dto.FactorPago);
+            cmd.Parameters.AddWithValue("@Limite", (object?)dto.LimiteHoras ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@Inicio", dto.FechaInicioVigencia.Date);
+            cmd.Parameters.AddWithValue("@Fin", (object?)dto.FechaFinVigencia ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@Activo", dto.Activo);
+            id = Convert.ToInt32(await cmd.ExecuteScalarAsync());
+        }
+        else
+        {
+            const string sqlUpd = @"
+                UPDATE dbo.ReglasHorasExtras
+                SET Nombre = @Nombre,
+                    Descripcion = @Descripcion,
+                    FactorPago = @Factor,
+                    LimiteHoras = @Limite,
+                    FechaInicioVigencia = @Inicio,
+                    FechaFinVigencia = @Fin,
+                    Activo = @Activo
+                WHERE Id = @Id;";
+
+            await using var cmd = new SqlCommand(sqlUpd, con);
+            cmd.Parameters.AddWithValue("@Id", id);
+            cmd.Parameters.AddWithValue("@Nombre", dto.Nombre.Trim());
+            cmd.Parameters.AddWithValue("@Descripcion", (object?)dto.Descripcion ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@Factor", dto.FactorPago);
+            cmd.Parameters.AddWithValue("@Limite", (object?)dto.LimiteHoras ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@Inicio", dto.FechaInicioVigencia.Date);
+            cmd.Parameters.AddWithValue("@Fin", (object?)dto.FechaFinVigencia ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@Activo", dto.Activo);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await _auditoria.RegistrarAsync(
+            operadorId, "ReglasHorasExtras", id.ToString(), dto.Id == 0 ? "CREAR" : "EDITAR",
+            null, new { dto.Nombre, dto.FactorPago, dto.LimiteHoras, dto.FechaInicioVigencia, dto.Activo });
+
+        return id;
+    }
+
     public async Task<List<HoraExtraListadoDto>> ObtenerPorRangoAsync(DateTime inicio, DateTime fin, int? empleadoId = null)
     {
         var lista = new List<HoraExtraListadoDto>();

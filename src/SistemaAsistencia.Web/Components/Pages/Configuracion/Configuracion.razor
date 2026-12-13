@@ -1,0 +1,108 @@
+@page "/configuracion"
+@attribute [Authorize(Roles = "Administrador")]
+@rendermode InteractiveServer
+@using SistemaAsistencia.Web.Models
+@using SistemaAsistencia.Web.Services
+@inject ConfiguracionService ConfiguracionService
+
+<PageTitle>Configuración - Sistema de Asistencia</PageTitle>
+
+<h3 class="mb-3">Configuración del sistema</h3>
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert @(_esError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+        @_mensaje
+        <button type="button" class="btn-close" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-header fw-semibold">Parámetros configurables (clave-valor)</div>
+    <div class="card-body">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Clave</th>
+                    <th>Descripción</th>
+                    <th>Tipo</th>
+                    <th>Valor</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in _items)
+                {
+                    <tr>
+                        <td class="text-nowrap">@item.Clave</td>
+                        <td class="small">@item.Descripcion</td>
+                        <td class="text-nowrap"><span class="badge bg-secondary">@item.Tipo</span></td>
+                        <td style="min-width: 220px;">
+                            @if (OpcionesPara(item.Clave) is { } opciones)
+                            {
+                                <select class="form-select form-select-sm" @bind="item.Valor">
+                                    @foreach (var o in opciones)
+                                    {
+                                        <option value="@o">@o</option>
+                                    }
+                                </select>
+                            }
+                            else if (item.Tipo == "booleano")
+                            {
+                                <select class="form-select form-select-sm" @bind="item.Valor">
+                                    <option value="true">true</option>
+                                    <option value="false">false</option>
+                                </select>
+                            }
+                            else if (item.Tipo == "json")
+                            {
+                                <textarea class="form-control form-control-sm" rows="3" @bind="item.Valor"></textarea>
+                            }
+                            else
+                            {
+                                <input type="text" class="form-control form-control-sm" @bind="item.Valor" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <button class="btn btn-primary" @onclick="GuardarAsync">Guardar cambios</button>
+    </div>
+</div>
+
+@code {
+    private List<ConfiguracionSistema> _items = new();
+    private string? _mensaje;
+    private bool _esError;
+
+    private static readonly Dictionary<string, string[]> Opciones = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Nomina.DescuentoRetardoTipo"] = ["Ninguno", "Proporcional", "DiaCompleto"],
+        ["Nomina.RedondeoMinutos"] = ["Floor", "Round", "Ceil"],
+        ["Nomina.RedondeoCentavos"] = ["Floor", "Round", "Ceil"]
+    };
+
+    private static string[]? OpcionesPara(string clave) => Opciones.TryGetValue(clave, out var o) ? o : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _items = await ConfiguracionService.ObtenerTodasAsync();
+    }
+
+    private async Task GuardarAsync()
+    {
+        try
+        {
+            foreach (var item in _items)
+                await ConfiguracionService.GuardarAsync(item);
+
+            _mensaje = "Configuración guardada.";
+            _esError = false;
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+}

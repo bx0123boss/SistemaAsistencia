@@ -51,17 +51,22 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 2. **`ReporteService`:** `ObtenerResumenAsistenciaAsync` (resumen por empleado: días, faltas, retardos, horas trabajadas/extra) y `ObtenerHistorialPagosAsync` (historial de pagos por rango de fechas).
 3. **Pantalla `Reportes`:** selector de rango de fechas con resumen de asistencia e historial de pagos.
 4. **Generación automática de periodos:** `NominaService.GenerarPeriodosAsync` genera periodos (Semanal/Quincenal/Mensual) a partir de la periodicidad y días de pago del `CalendarioNomina`, omitiendo traslapes. Migración `07_CalendarioNomina_Periodicidad.sql`.
+5. **Configuración clave-valor:** tabla `ConfiguracionSistema` + `ConfiguracionService` (lectura/escritura tipada) + pantalla `Configuración`. Claves iniciales: descuento por retardo, prima dominical, prima vacacional, redondeo de minutos/centavos y tolerancia por defecto. Migración `08_ConfiguracionSistema.sql`.
+6. **UI de reglas de horas extras:** CRUD de `ReglasHorasExtras` (nombre, factor, límite, vigencia, activo) dentro de la pantalla de horas extras.
 
 ## 6. Próximos pasos inmediatos
 
 1. **Fase 7 (en espera de hardware):** cuando tengas el lector **DigitalPersona U.are.U 4500**, evaluar su SDK e implementar la app cliente en C# (bandeja del sistema + popup) que registre en `EventosAsistencia` con `Origen = 'Biometrico'`.
-2. **Definir las reglas de nómina pendientes** (ver sección 7) para dar por correcto el cálculo definitivo.
+2. **Cablear las reglas de nómina en el cálculo** (ver sección 7): los parámetros ya son configurables desde la UI; falta que `NominaService`/`VacacionesService`/`AsistenciaService` los lean y apliquen (descuento por retardo, prima dominical, prima vacacional, redondeo).
 3. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
 4. (Opcional) Dashboard con indicadores operativos y reportes de nómina por periodo.
 
-## 7. Reglas aún pendientes de validar (cálculo definitivo)
+## 7. Reglas configuradas pero aún no cableadas al cálculo
 
-- Minutos exactos de tolerancia por defecto para retardos.
-- Fórmula exacta de descuento por retardo y tratamiento de retardos acumulados.
-- Criterio de redondeo de minutos/horas y centavos (actualmente `MidpointRounding.AwayFromZero`).
-- Tratamiento exacto de días de descanso obligatorio trabajados y prima vacacional conforme a LFT.
+La infraestructura ya está (tabla + UI + service), pero el cálculo aún no las aplica:
+
+- Descuento por retardo (`Nomina.DescuentoRetardoTipo`: Ninguno/Proporcional/DiaCompleto).
+- Prima dominical (`Nomina.PrimaDominical`).
+- Prima vacacional (`Nomina.PrimaVacacional`).
+- Redondeo de minutos y centavos (`Nomina.RedondeoMinutos` / `Nomina.RedondeoCentavos`).
+- Tolerancia por defecto (`Nomina.ToleranciaRetardoDefault`, aún se usa la del horario).

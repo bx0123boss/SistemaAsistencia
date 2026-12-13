@@ -11,6 +11,7 @@ Orden de ejecución para crear la base `SistemaAsistencia` desde cero:
 | 5 | `Tables/05_HorasExtras_Y_Nomina.sql` | Horas extras y nómina versionada. |
 | 6 | `Tables/06_Nomina_Versionado_Y_HorasExtras_Origen.sql` | Ajuste: origen de horas extras y versionado real. |
 | 7 | `Tables/07_CalendarioNomina_Periodicidad.sql` | Periodicidad y días de pago del calendario de nómina. |
+| 8 | `Tables/08_ConfiguracionSistema.sql` | Configuración clave-valor (reglas de nómina y otros parámetros). |
 
 Semillas:
 

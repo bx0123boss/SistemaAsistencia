@@ -3,6 +3,7 @@
 @rendermode InteractiveServer
 @using System.Security.Claims
 @using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
 @using SistemaAsistencia.Web.Services
 @inject HorasExtrasService HorasExtrasService
 @inject EmpleadoService EmpleadoService
@@ -73,6 +74,89 @@
     </div>
 </div>
 
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Reglas de horas extras</div>
+    <div class="card-body">
+        <div class="table-responsive mb-3">
+            <table class="table table-sm table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Factor</th>
+                        <th>Límite horas</th>
+                        <th>Vigencia</th>
+                        <th>Activo</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _reglas)
+                    {
+                        <tr>
+                            <td>@r.Nombre</td>
+                            <td>@r.FactorPago.ToString("0.##")</td>
+                            <td>@(r.LimiteHoras?.ToString("0.##") ?? "-")</td>
+                            <td class="small">
+                                @r.FechaInicioVigencia.ToString("yyyy-MM-dd")
+                                @(r.FechaFinVigencia is null ? "" : " al " + r.FechaFinVigencia.Value.ToString("yyyy-MM-dd"))
+                            </td>
+                            <td><span class="badge @(r.Activo ? "bg-success" : "bg-secondary")">@(r.Activo ? "Sí" : "No")</span></td>
+                            <td class="text-end">
+                                <button class="btn btn-sm btn-outline-primary" @onclick="() => EditarRegla(r)">Editar</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <h6 class="mb-2">@(_reglaDto.Id == 0 ? "Nueva regla" : "Editar regla")</h6>
+        <EditForm Model="_reglaDto" OnValidSubmit="GuardarReglaAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Nombre</label>
+                    <InputText class="form-control" @bind-Value="_reglaDto.Nombre" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Factor pago</label>
+                    <InputNumber class="form-control" @bind-Value="_reglaDto.FactorPago" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Límite horas (opc.)</label>
+                    <InputNumber class="form-control" @bind-Value="_reglaDto.LimiteHoras" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Inicio vigencia</label>
+                    <InputDate class="form-control" @bind-Value="_reglaDto.FechaInicioVigencia" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Fin vigencia (opc.)</label>
+                    <InputDate class="form-control" @bind-Value="_reglaDto.FechaFinVigencia" />
+                </div>
+                <div class="col-md-1">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" @bind="_reglaDto.Activo" />
+                        <label class="form-check-label">Activo</label>
+                    </div>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-success w-100">Guardar</button>
+                    @if (_reglaDto.Id > 0)
+                    {
+                        <button type="button" class="btn btn-secondary" @onclick="NuevaRegla">Cancelar</button>
+                    }
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Descripción</label>
+                    <InputText class="form-control" @bind-Value="_reglaDto.Descripcion" />
+                </div>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
 @if (_cargando)
 {
     <p class="text-muted">Cargando...</p>
@@ -123,7 +207,9 @@ else
     private DateTime _fin = DateTime.Today;
     private List<EmpleadoListadoDto> _empleados = new();
     private List<HoraExtraListadoDto> _lista = new();
+    private List<ReglaHorasExtras> _reglas = new();
     private HoraExtraGuardarDto _formDto = new();
+    private ReglaHorasExtrasGuardarDto _reglaDto = new();
     private bool _cargando = true;
     private string? _mensaje;
     private bool _esError;
@@ -131,6 +217,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _empleados = await EmpleadoService.ObtenerTodosAsync(null, true);
+        _reglas = await HorasExtrasService.ObtenerTodasReglasAsync();
         LimpiarForm();
         await CargarAsync();
     }
@@ -198,6 +285,49 @@ else
             _esError = false;
             LimpiarForm();
             await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+    }
+
+    private void NuevaRegla()
+    {
+        _reglaDto = new ReglaHorasExtrasGuardarDto
+        {
+            FactorPago = 1.00m,
+            FechaInicioVigencia = DateTime.Today,
+            Activo = true
+        };
+    }
+
+    private void EditarRegla(ReglaHorasExtras r)
+    {
+        _reglaDto = new ReglaHorasExtrasGuardarDto
+        {
+            Id = r.Id,
+            Nombre = r.Nombre,
+            Descripcion = r.Descripcion,
+            FactorPago = r.FactorPago,
+            LimiteHoras = r.LimiteHoras,
+            FechaInicioVigencia = r.FechaInicioVigencia,
+            FechaFinVigencia = r.FechaFinVigencia,
+            Activo = r.Activo
+        };
+        _mensaje = null;
+    }
+
+    private async Task GuardarReglaAsync()
+    {
+        try
+        {
+            await HorasExtrasService.GuardarReglaAsync(_reglaDto, await ObtenerOperadorIdAsync());
+            _mensaje = "Regla de horas extras guardada.";
+            _esError = false;
+            NuevaRegla();
+            _reglas = await HorasExtrasService.ObtenerTodasReglasAsync();
         }
         catch (Exception ex)
         {

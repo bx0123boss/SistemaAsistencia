@@ -40,6 +40,28 @@ public class HoraExtraGuardarDto
     public string? Observaciones { get; set; }
 }
 
+public class ReglaHorasExtrasGuardarDto
+{
+    public int Id { get; set; }
+
+    [Required(ErrorMessage = "El nombre de la regla es obligatorio.")]
+    [StringLength(100)]
+    public string Nombre { get; set; } = string.Empty;
+
+    [StringLength(250)]
+    public string? Descripcion { get; set; }
+
+    [Range(typeof(decimal), "0", "999.99", ErrorMessage = "El factor de pago no puede ser negativo.")]
+    public decimal FactorPago { get; set; } = 1.00m;
+
+    [Range(typeof(decimal), "0", "999.99", ErrorMessage = "El límite de horas no puede ser negativo.")]
+    public decimal? LimiteHoras { get; set; }
+
+    public DateTime FechaInicioVigencia { get; set; } = DateTime.Today;
+    public DateTime? FechaFinVigencia { get; set; }
+    public bool Activo { get; set; } = true;
+}
+
 public class PeriodoNominaCrearDto
 {
     [Range(1, int.MaxValue, ErrorMessage = "Selecciona un calendario.")]

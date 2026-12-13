@@ -562,6 +562,27 @@ La tarifa aplicable será la que corresponda a la fecha de la hora extra registr
 
 La estructura podrá ampliarse posteriormente para incorporar otras configuraciones individuales sin modificar las reglas generales del sistema.
 
+### 3.29. ConfiguracionSistema
+
+Configuración general del sistema mediante pares clave-valor, para que las reglas de nómina y otros parámetros sean editables sin tocar código.
+
+Campos:
+
+- Clave
+- Valor
+- Tipo (`entero` / `decimal` / `texto` / `booleano` / `json`)
+- Descripcion
+- Activo
+
+Claves iniciales (con valores por defecto conforme a LFT, editables por cada empresa):
+
+- `Nomina.DescuentoRetardoTipo` (`Ninguno` / `Proporcional` / `DiaCompleto`)
+- `Nomina.PrimaDominical` (0.25)
+- `Nomina.PrimaVacacional` (0.25)
+- `Nomina.RedondeoMinutos` (`Floor` / `Round` / `Ceil`)
+- `Nomina.RedondeoCentavos` (`Floor` / `Round` / `Ceil`)
+- `Nomina.ToleranciaRetardoDefault` (minutos)
+
 ## 4. Relaciones principales
 
 - Un empleado puede tener múltiples registros de sueldo.

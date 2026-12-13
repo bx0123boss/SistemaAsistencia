@@ -36,6 +36,7 @@ builder.Services.AddScoped<VacacionesService>();
 builder.Services.AddScoped<HorasExtrasService>();
 builder.Services.AddScoped<NominaService>();
 builder.Services.AddScoped<ReporteService>();
+builder.Services.AddScoped<ConfiguracionService>();
 
 var app = builder.Build();
 
