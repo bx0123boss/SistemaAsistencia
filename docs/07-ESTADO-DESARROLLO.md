@@ -1,13 +1,13 @@
 # 07 - Estado del desarrollo
 
 **Última actualización:** 2026-12-12
-**Fase actual:** Fase 5 completada - Listo para Fase 6 (Dashboard, Reportes y Pruebas)
+**Fase actual:** Fases 1–6 completadas - Fase 7 en espera de hardware (lector USB U.are.U 4500)
 
 ---
 
 ## 1. Resumen ejecutivo
 
-La arquitectura base y los módulos de Seguridad/Auditoría, Empleados y Sueldos, Horarios, Asistencia, Incidencias/Permisos/Días no laborados, Vacaciones, Horas Extras y Nómina Versionada ya están implementados, compilan y se integran entre sí. El acceso a datos se realiza exclusivamente con ADO.NET (`Microsoft.Data.SqlClient`) mediante Services.
+La arquitectura base y los módulos de Seguridad/Auditoría, Empleados y Sueldos, Horarios, Asistencia, Incidencias/Permisos/Días no laborados, Vacaciones, Horas Extras, Nómina Versionada y Reportes ya están implementados, compilan y se integran entre sí. Existe un proyecto de pruebas unitarias (`test/SistemaAsistencia.Tests`) que cubre el cálculo de asistencia y nómina. El acceso a datos se realiza exclusivamente con ADO.NET (`Microsoft.Data.SqlClient`) mediante Services.
 
 Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible en el entorno). El retarget a .NET 10 LTS se documenta como pendiente de entorno cuando se instale el SDK correspondiente.
 
@@ -32,8 +32,9 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 | Vacaciones | Listo (`04_Incidencias_Y_Vacaciones.sql`) | Listo (`VacacionesService`) | Listo (`Vacaciones`) | Completado |
 | Horas Extras | Listo (`05_HorasExtras_Y_Nomina.sql`) | Listo (`HorasExtrasService`) | Listo (`HorasExtras`) | Completado |
 | Nómina y Pagos | Listo (`05_HorasExtras_Y_Nomina.sql` + `06_Nomina_Versionado_Y_HorasExtras_Origen.sql`) | Listo (`NominaService`) | Listo (`Nomina`) | Completado |
-| Dashboard y Reportes | Pendiente | Pendiente | Pendiente | No iniciado |
-| Lector USB (U.are.U 4500) | Pendiente | Pendiente | Pendiente | Fase futura |
+| Dashboard y Reportes | Listo (consulta sobre tablas existentes) | Listo (`ReporteService`) | Listo (`Reportes`) | Completado |
+| Pruebas unitarias | N/A | N/A | N/A | Listo (`test/SistemaAsistencia.Tests`, MSTest) |
+| Lector USB (U.are.U 4500) | Pendiente | Pendiente | Pendiente | En espera de hardware |
 
 ## 4. Lo que se corrigió/cerró en Fase 5
 
@@ -44,13 +45,21 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 5. **Autorización y cierre:** `AutorizarNominaAsync` marca la nómina como `Autorizada`; `MarcarPeriodoPagadoAsync` marca el periodo como `Pagado` (requiere nómina autorizada). Un recálculo posterior devuelve la nómina a `Calculada` y el periodo a `Calculado` para revisión.
 6. **Advertencia de diferencias:** la lista de empleados muestra lo pagado y la diferencia frente al neto de la versión consultada, incluyendo pagos hechos sobre versiones anteriores.
 
-## 5. Próximos pasos inmediatos
+## 5. Lo que se cerró en Fase 6
 
-1. **Fase 6:** implementar `ReporteService` y vistas de reportes operativos y de nómina.
-2. Crear el proyecto de pruebas unitarias en `test/` para retardos, faltas, cambios salariales dentro del periodo, horas extras y recálculo versionado.
-3. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
+1. **Pruebas unitarias (`test/SistemaAsistencia.Tests`, MSTest):** se hizo testeable la lógica pura de cálculo (`EvaluarAsistenciaDia`, `ConstruirRenglonesCalculo`, `ConstruirSegmentosDiarios`, `TasaEnFecha` se marcaron `internal` + `InternalsVisibleTo`). Cubren retardos, faltas, descanso, horas extras, sueldo diario con cambio salarial dentro del periodo, descuento por falta/permiso sin goce, sueldo por hora y horas extras.
+2. **`ReporteService`:** `ObtenerResumenAsistenciaAsync` (resumen por empleado: días, faltas, retardos, horas trabajadas/extra) y `ObtenerHistorialPagosAsync` (historial de pagos por rango de fechas).
+3. **Pantalla `Reportes`:** selector de rango de fechas con resumen de asistencia e historial de pagos.
 
-## 6. Reglas aún pendientes de validar (cálculo definitivo)
+## 6. Próximos pasos inmediatos
+
+1. **Fase 7 (en espera de hardware):** cuando tengas el lector **DigitalPersona U.are.U 4500**, evaluar su SDK e implementar la app cliente en C# (bandeja del sistema + popup) que registre en `EventosAsistencia` con `Origen = 'Biometrico'`.
+2. **Definir las reglas de nómina pendientes** (ver sección 7) para dar por correcto el cálculo definitivo.
+3. **Generación automática de periodos** a partir de la periodicidad configurada en `CalendarioNomina`.
+4. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
+5. (Opcional) Dashboard con indicadores operativos y reportes de nómina por periodo.
+
+## 7. Reglas aún pendientes de validar (cálculo definitivo)
 
 - Minutos exactos de tolerancia por defecto para retardos.
 - Fórmula exacta de descuento por retardo y tratamiento de retardos acumulados.

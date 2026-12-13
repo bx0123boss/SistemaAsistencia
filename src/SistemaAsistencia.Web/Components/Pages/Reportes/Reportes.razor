@@ -1,0 +1,151 @@
+@page "/reportes"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
+@rendermode InteractiveServer
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Services
+@inject ReporteService ReporteService
+
+<PageTitle>Reportes - Sistema de Asistencia</PageTitle>
+
+<h3 class="mb-3">Reportes</h3>
+
+<div class="row g-2 align-items-end mb-4">
+    <div class="col-md-3">
+        <label class="form-label">Inicio</label>
+        <input type="date" class="form-control" @bind="_inicio" />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">Fin</label>
+        <input type="date" class="form-control" @bind="_fin" />
+    </div>
+    <div class="col-md-3">
+        <button class="btn btn-primary w-100" @onclick="CargarAsync">Consultar</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert alert-danger alert-dismissible fade show">
+        @_mensaje
+        <button type="button" class="btn-close" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Resumen de asistencia por empleado (@_resumen.Count)</div>
+    <div class="card-body">
+        @if (_cargando)
+        {
+            <p class="text-muted">Cargando...</p>
+        }
+        else if (_resumen.Count == 0)
+        {
+            <div class="alert alert-info">Sin información de asistencia en este rango de fechas.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle">
+                    <thead>
+                        <tr>
+                            <th>Empleado</th>
+                            <th>Días con registro</th>
+                            <th>Faltas</th>
+                            <th>Días con retardo</th>
+                            <th>Min. retardo</th>
+                            <th>Horas trabajadas</th>
+                            <th>Horas extra</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in _resumen)
+                        {
+                            <tr>
+                                <td>@r.NumeroEmpleado - @r.NombreCompleto</td>
+                                <td>@r.DiasRegistrados</td>
+                                <td>@r.Faltas</td>
+                                <td>@r.DiasConRetardo</td>
+                                <td>@r.MinutosRetardo</td>
+                                <td>@r.HorasTrabajadas.ToString("0.##")</td>
+                                <td>@r.HorasExtra.ToString("0.##")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header fw-semibold">Historial de pagos (@_pagos.Count)</div>
+    <div class="card-body">
+        @if (_pagos.Count == 0)
+        {
+            <div class="alert alert-info">Sin pagos registrados en este rango de fechas.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle">
+                    <thead>
+                        <tr>
+                            <th>Empleado</th>
+                            <th>Periodo</th>
+                            <th>Fecha pago</th>
+                            <th>Importe</th>
+                            <th>Método</th>
+                            <th>Referencia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in _pagos)
+                        {
+                            <tr>
+                                <td>@p.NumeroEmpleado - @p.NombreCompleto</td>
+                                <td>@p.FechaInicio.ToString("yyyy-MM-dd") al @p.FechaFin.ToString("yyyy-MM-dd")</td>
+                                <td>@p.FechaPago.ToString("yyyy-MM-dd")</td>
+                                <td>@p.Importe.ToString("C2")</td>
+                                <td>@p.MetodoPago</td>
+                                <td>@(p.Referencia ?? "-")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private DateTime _inicio = DateTime.Today.AddDays(-14);
+    private DateTime _fin = DateTime.Today;
+    private List<ResumenAsistenciaReporteDto> _resumen = new();
+    private List<HistorialPagoReporteDto> _pagos = new();
+    private bool _cargando = true;
+    private string? _mensaje;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        try
+        {
+            _cargando = true;
+            _resumen = await ReporteService.ObtenerResumenAsistenciaAsync(_inicio, _fin);
+            _pagos = await ReporteService.ObtenerHistorialPagosAsync(_inicio, _fin);
+            _mensaje = null;
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+}

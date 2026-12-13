@@ -613,7 +613,7 @@ public class AsistenciaService
         return lista;
     }
 
-    private static AsistenciaDiaria EvaluarAsistenciaDia(
+    internal static AsistenciaDiaria EvaluarAsistenciaDia(
         DateTime dia,
         HorarioDia? horario,
         List<(DateTime FechaHora, string TipoEvento)> eventos)

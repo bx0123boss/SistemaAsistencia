@@ -39,8 +39,8 @@ El desarrollo se ejecutará por fases incrementales. Cada fase deberá compilar,
 - [x] `NominaService`: cálculo sobre calendario compartido, edición/recálculo sin bloqueo duro, versionado por `(NominaId, EmpleadoId, VersionCalculo)` sin borrar el desglose anterior, autorización, advertencia de diferencias cuando ya existan pagos y registro de `PagosNomina`.
 
 ## Fase 6 - Dashboard, Reportes y Pruebas
-- [ ] `ReporteService` y vistas de reportes operativos y de nómina.
-- [ ] Pruebas unitarias en `test/` para reglas de retardos, faltas, cambios salariales dentro del periodo, horas extras y recálculo versionado.
+- [x] `ReporteService` y vistas de reportes operativos (resumen de asistencia) y de nómina (historial de pagos).
+- [x] Pruebas unitarias en `test/` para retardos, faltas, cambios salariales dentro del periodo, horas extras y recálculo versionado (proyecto `SistemaAsistencia.Tests`, MSTest).
 
 ## Fase 7 - Integración con lector de huellas USB
 - [ ] Evaluar SDK y seguridad para **DigitalPersona U.are.U 4500**.

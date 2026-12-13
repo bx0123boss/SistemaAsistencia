@@ -738,13 +738,13 @@ public class NominaService
         }
     }
 
-    private sealed record ConceptoInfo(int Id, string Nombre, bool EsPercepcion);
-    private sealed record RenglonCalculo(int ConceptoId, bool EsPercepcion, string Descripcion, decimal Cantidad, decimal ImporteUnitario, decimal ImporteTotal, string? Origen, string? ReferenciaId);
-    private sealed record AsistenciaRow(long Id, DateTime Fecha, int MinutosTrabajados, int MinutosExtra, string Estado);
-    private sealed record TramoSueldo(DateTime Inicio, DateTime Fin, decimal Importe, string Tipo);
+    internal sealed record ConceptoInfo(int Id, string Nombre, bool EsPercepcion);
+    internal sealed record RenglonCalculo(int ConceptoId, bool EsPercepcion, string Descripcion, decimal Cantidad, decimal ImporteUnitario, decimal ImporteTotal, string? Origen, string? ReferenciaId);
+    internal sealed record AsistenciaRow(long Id, DateTime Fecha, int MinutosTrabajados, int MinutosExtra, string Estado);
+    internal sealed record TramoSueldo(DateTime Inicio, DateTime Fin, decimal Importe, string Tipo);
     private sealed record TotalesNomina(decimal TotalPercepciones, decimal TotalDeducciones, decimal TotalNeto);
 
-    private static List<RenglonCalculo> ConstruirRenglonesCalculo(
+    internal static List<RenglonCalculo> ConstruirRenglonesCalculo(
         string tipoSueldo,
         decimal sueldoBase,
         PeriodoNomina periodo,
@@ -841,9 +841,9 @@ public class NominaService
         return renglones;
     }
 
-    private sealed record SegmentoDiario(DateTime Inicio, DateTime Fin, int Dias, decimal Importe);
+    internal sealed record SegmentoDiario(DateTime Inicio, DateTime Fin, int Dias, decimal Importe);
 
-    private static List<SegmentoDiario> ConstruirSegmentosDiarios(
+    internal static List<SegmentoDiario> ConstruirSegmentosDiarios(
         PeriodoNomina periodo,
         List<TramoSueldo> tramos,
         decimal sueldoBase)
@@ -873,7 +873,7 @@ public class NominaService
         return segmentos;
     }
 
-    private static decimal TasaEnFecha(List<TramoSueldo> tramos, DateTime fecha, decimal fallback)
+    internal static decimal TasaEnFecha(List<TramoSueldo> tramos, DateTime fecha, decimal fallback)
     {
         var tramo = tramos.LastOrDefault(t => t.Inicio <= fecha.Date && (t.Fin == DateTime.MaxValue.Date || t.Fin >= fecha.Date));
         return tramo?.Importe ?? fallback;
