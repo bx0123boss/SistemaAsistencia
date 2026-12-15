@@ -51,3 +51,11 @@ El desarrollo se ejecutará por fases incrementales. Cada fase deberá compilar,
 - [x] Dashboard operativo: indicadores de empleados activos, asistencia/retardos/faltas del día, periodos de nómina y pagos recientes.
 - [x] Ampliar reportes: desglose de nómina por periodo (reutilizando `NominaService`) y exportación a CSV.
 - [x] Revisar el cálculo de vacaciones por antigüedad (días conforme a LFT, no acumulables) y su integración con la prima vacacional.
+
+## Fase 8 - Rediseño visual (UI/UX) — completada
+> Alcance exclusivamente visual. No se modifican `Services`, `Models` ni `DTOs`; se conservan las llamadas y reglas de negocio existentes.
+- [x] Header superior unificado: marca, navegación horizontal con iconos, perfil del usuario y cierre de sesión.
+- [x] Sistema de diseño en `wwwroot/app.css`: fondo `#F4F7FB`, tarjetas con bordes suaves y sombra, tipografía Inter/Segoe UI, botones, badges y tablas.
+- [x] Dashboard de 3 columnas estilo HR Service Desk: selector/listado de empleados, perfil, detalles laborales, línea de tiempo, pestañas, métricas, vacaciones y próxima nómina.
+- [x] Modernizar `Pages/Empleados/`: búsqueda, tarjeta de listado, badges de estado y acciones compactas.
+- [x] Verificar compilación y revisar que no cambien Services ni la lógica de negocio.

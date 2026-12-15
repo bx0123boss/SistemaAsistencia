@@ -11,15 +11,18 @@
 
 <PageTitle>Configuración de Empleado</PageTitle>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="page-header">
     <div>
-        <h3 class="mb-0">@(_empleado?.NombreCompleto ?? "Empleado")</h3>
+        <div class="eyebrow">Personal / Configuración</div>
+        <h1 class="page-title">@(_empleado?.NombreCompleto ?? "Empleado")</h1>
         @if (_empleado is not null)
         {
-            <small class="text-muted">No. Empleado: @_empleado.NumeroEmpleado | Ingreso: @_empleado.FechaIngreso.ToString("yyyy-MM-dd")</small>
+            <p class="page-subtitle">No. Empleado: @_empleado.NumeroEmpleado &nbsp;·&nbsp; Ingreso: @_empleado.FechaIngreso.ToString("dd/MM/yyyy")</p>
         }
     </div>
-    <a class="btn btn-outline-secondary" href="/empleados">Volver al listado</a>
+    <a class="btn btn-outline-secondary" href="/empleados">
+        <AppIcon Name="arrow-left" /> Volver al listado
+    </a>
 </div>
 
 @if (!string.IsNullOrWhiteSpace(_mensaje))

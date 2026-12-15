@@ -1,36 +1,75 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@using System.Security.Claims
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+<div class="app-shell">
+    <header class="app-header">
+        <div class="app-header-inner">
+            <a class="brand" href="">
+                <span class="brand-mark">
+                    <AppIcon Name="fingerprint" Class="icon-lg" />
+                </span>
+                <span class="brand-name">Sistema<span class="brand-accent">Asistencia</span><span class="brand-web">.Web</span></span>
+            </a>
 
-    <main>
-        <div class="top-row px-4 d-flex justify-content-end align-items-center gap-3">
+            <NavMenu />
+
             <AuthorizeView>
                 <Authorized>
-                    <span class="text-muted small">
-                        @context.User.Identity?.Name
-                    </span>
-                    <form method="post" action="/auth/logout" class="d-inline">
-                        <AntiforgeryToken />
-                        <button type="submit" class="btn btn-sm btn-outline-secondary">Cerrar sesión</button>
-                    </form>
+                    <div class="app-user">
+                        <div class="user-chip">
+                            <div class="avatar">@Iniciales(context.User)</div>
+                            <div class="user-meta">
+                                <span class="user-name">@(context.User.FindFirst("NombreCompleto")?.Value ?? context.User.Identity?.Name ?? "Usuario")</span>
+                                <span class="user-role">@Roles(context.User)</span>
+                            </div>
+                        </div>
+                        <form method="post" action="/auth/logout" class="m-0">
+                            <AntiforgeryToken />
+                            <button type="submit" class="logout-btn">
+                                <AppIcon Name="logout" />
+                                <span>Cerrar sesión</span>
+                            </button>
+                        </form>
+                    </div>
                 </Authorized>
                 <NotAuthorized>
-                    <a href="/login" class="btn btn-sm btn-outline-primary">Iniciar sesión</a>
+                    <div class="app-user">
+                        <a href="/login" class="btn btn-primary btn-sm">Iniciar sesión</a>
+                    </div>
                 </NotAuthorized>
             </AuthorizeView>
         </div>
+    </header>
 
-        <article class="content px-4">
-            @Body
-        </article>
+    <main class="app-content">
+        @Body
     </main>
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    Ocurrió un error inesperado.
+    <a href="." class="reload">Recargar</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private static string Iniciales(ClaimsPrincipal user)
+    {
+        string nombre = user.FindFirst("NombreCompleto")?.Value
+            ?? user.Identity?.Name
+            ?? "Usuario";
+
+        var partes = nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (partes.Length == 0)
+            return "US";
+
+        string iniciales = string.Concat(partes.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+        return iniciales.Length == 0 ? "US" : iniciales;
+    }
+
+    private static string Roles(ClaimsPrincipal user)
+    {
+        var roles = user.FindAll(ClaimTypes.Role).Select(c => c.Value).Distinct().ToList();
+        return roles.Count == 0 ? "Usuario" : string.Join(" / ", roles);
+    }
+}

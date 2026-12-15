@@ -1,97 +1,62 @@
-<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">SistemaAsistencia.Web</a>
-    </div>
-</div>
+<nav class="app-nav" aria-label="Navegación principal">
+    <NavLink class="app-nav-link" href="" Match="NavLinkMatch.All">
+        <AppIcon Name="home" /> Inicio
+    </NavLink>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+    <AuthorizeView Roles="Administrador,Recursos Humanos,Supervisor" Context="navContext">
+        <NavLink class="app-nav-link" href="empleados">
+            <AppIcon Name="people" /> Empleados
+        </NavLink>
+        <NavLink class="app-nav-link" href="asistencia">
+            <AppIcon Name="calendar-check" /> Asistencia
+        </NavLink>
+        <NavLink class="app-nav-link" href="horarios">
+            <AppIcon Name="clock" /> Horarios
+        </NavLink>
+        <NavLink class="app-nav-link" href="nomina">
+            <AppIcon Name="cash" /> Nómina
+        </NavLink>
+        <NavLink class="app-nav-link" href="incidencias">
+            <AppIcon Name="journal" /> Incidencias
+        </NavLink>
+        <NavLink class="app-nav-link" href="reportes">
+            <AppIcon Name="chart" /> Reportes
+        </NavLink>
 
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Inicio
-            </NavLink>
-        </div>
-
-        <AuthorizeView Roles="Administrador,Recursos Humanos,Supervisor">
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="empleados">
-                    <span class="bi bi-person-badge-nav-menu" aria-hidden="true"></span> Empleados
+        <details class="app-nav-more">
+            <summary class="app-nav-link">
+                <AppIcon Name="list" /> Más
+            </summary>
+            <div class="app-nav-dropdown">
+                <NavLink class="app-nav-link" href="vacaciones">
+                    <AppIcon Name="sun" /> Vacaciones
                 </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="horarios">
-                    <span class="bi bi-clock-nav-menu" aria-hidden="true"></span> Horarios
+                <NavLink class="app-nav-link" href="horas-extras">
+                    <AppIcon Name="hourglass" /> Horas extras
                 </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="asistencia">
-                    <span class="bi bi-calendar-check-nav-menu" aria-hidden="true"></span> Asistencia
+                <NavLink class="app-nav-link" href="permisos">
+                    <AppIcon Name="file-check" /> Permisos
                 </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="asistencia/inconsistencias">
-                    <span class="bi bi-exclamation-triangle-nav-menu" aria-hidden="true"></span> Inconsistencias
+                <NavLink class="app-nav-link" href="dias-no-laborados">
+                    <AppIcon Name="calendar-event" /> Días no laborados
                 </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="incidencias">
-                    <span class="bi bi-journal-text-nav-menu" aria-hidden="true"></span> Incidencias
+                <NavLink class="app-nav-link" href="asistencia/inconsistencias">
+                    <AppIcon Name="warning" /> Inconsistencias
                 </NavLink>
+                <AuthorizeView Roles="Administrador">
+                    <NavLink class="app-nav-link" href="seguridad/usuarios">
+                        <AppIcon Name="shield" /> Usuarios
+                    </NavLink>
+                    <NavLink class="app-nav-link" href="configuracion">
+                        <AppIcon Name="gear" /> Configuración
+                    </NavLink>
+                </AuthorizeView>
+                <AuthorizeView Roles="Administrador,Recursos Humanos">
+                    <NavLink class="app-nav-link" href="seguridad/auditoria">
+                        <AppIcon Name="list" /> Auditoría
+                    </NavLink>
+                </AuthorizeView>
             </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="permisos">
-                    <span class="bi bi-file-earmark-check-nav-menu" aria-hidden="true"></span> Permisos
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="dias-no-laborados">
-                    <span class="bi bi-calendar-event-nav-menu" aria-hidden="true"></span> Días no laborados
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="vacaciones">
-                    <span class="bi bi-sun-nav-menu" aria-hidden="true"></span> Vacaciones
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="horas-extras">
-                    <span class="bi bi-hourglass-split-nav-menu" aria-hidden="true"></span> Horas extras
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="nomina">
-                    <span class="bi bi-cash-stack-nav-menu" aria-hidden="true"></span> Nómina
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="reportes">
-                    <span class="bi bi-bar-chart-line-nav-menu" aria-hidden="true"></span> Reportes
-                </NavLink>
-            </div>
-        </AuthorizeView>
-
-        <AuthorizeView Roles="Administrador">
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="seguridad/usuarios">
-                    <span class="bi bi-people-fill-nav-menu" aria-hidden="true"></span> Usuarios
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="configuracion">
-                    <span class="bi bi-gear-nav-menu" aria-hidden="true"></span> Configuración
-                </NavLink>
-            </div>
-        </AuthorizeView>
-
-        <AuthorizeView Roles="Administrador,Recursos Humanos">
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="seguridad/auditoria">
-                    <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Auditoría
-                </NavLink>
-            </div>
-        </AuthorizeView>
-    </nav>
-</div>
-
+        </details>
+    </AuthorizeView>
+</nav>

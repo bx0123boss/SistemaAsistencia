@@ -1,81 +1,490 @@
 @page "/"
 @attribute [Authorize]
 @rendermode InteractiveServer
+@using System.Globalization
+@using System.Security.Claims
 @using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
 @using SistemaAsistencia.Web.Services
 @inject DashboardService DashboardService
+@inject EmpleadoService EmpleadoService
+@inject AsistenciaService AsistenciaService
+@inject VacacionesService VacacionesService
+@inject NominaService NominaService
+@inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>Dashboard - Sistema de Asistencia</PageTitle>
 
-<h3 class="mb-3">Dashboard</h3>
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Panel general</div>
+        <h1 class="page-title">Hola, @_usuarioNombre</h1>
+        <p class="page-subtitle">Resumen operativo de asistencia, empleados y nómina.</p>
+    </div>
+    <div class="badge bg-light text-muted border d-inline-flex align-items-center gap-2 py-2 px-3">
+        <AppIcon Name="calendar" />
+        @DateTime.Today.ToString("dddd, dd MMM yyyy", new CultureInfo("es-MX"))
+    </div>
+</div>
 
 @if (_cargando)
 {
-    <p class="text-muted">Cargando...</p>
+    <div class="card">
+        <div class="card-body text-muted">Cargando panel...</div>
+    </div>
 }
 else
 {
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="card shadow-sm text-center">
-                <div class="card-body">
-                    <div class="text-muted small">Empleados activos</div>
-                    <div class="fs-3 fw-bold">@_resumen.EmpleadosActivos</div>
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-6 col-lg-5">
+                    <label class="form-label">Empleado para el resumen</label>
+                    <select class="form-select" value="@_empleadoSeleccionadoId" @onchange="OnEmpleadoSeleccionadoChangedAsync">
+                        <option value="0">-- Selecciona un empleado --</option>
+                        @foreach (var e in _empleados)
+                        {
+                            <option value="@e.Id">@e.NumeroEmpleado - @e.NombreCompleto</option>
+                        }
+                    </select>
                 </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm text-center">
-                <div class="card-body">
-                    <div class="text-muted small">Asistencias hoy</div>
-                    <div class="fs-3 fw-bold">@_resumen.AsistenciasHoy</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm text-center">
-                <div class="card-body">
-                    <div class="text-muted small">Retardos hoy</div>
-                    <div class="fs-3 fw-bold text-warning">@_resumen.RetardosHoy</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm text-center">
-                <div class="card-body">
-                    <div class="text-muted small">Faltas hoy</div>
-                    <div class="fs-3 fw-bold text-danger">@_resumen.FaltasHoy</div>
+                <div class="col-md-6 col-lg-7">
+                    <div class="text-muted small">
+                        El perfil, los detalles laborales, la línea de tiempo y las pestañas se actualizan según el empleado seleccionado.
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="row g-3">
-        <div class="col-md-4">
-            <div class="card shadow-sm h-100">
-                <div class="card-header fw-semibold">Periodos de nómina</div>
+    <div class="row g-4">
+        <!-- Columna izquierda -->
+        <div class="col-xl-3 col-lg-4">
+            <div class="card mb-4">
                 <div class="card-body">
-                    <ul class="list-unstyled mb-0">
-                        <li class="d-flex justify-content-between py-1"><span>Abiertos</span><span class="fw-bold">@_resumen.PeriodosAbiertos</span></li>
-                        <li class="d-flex justify-content-between py-1"><span>Calculados</span><span class="fw-bold">@_resumen.PeriodosCalculados</span></li>
-                        <li class="d-flex justify-content-between py-1"><span>Pagados</span><span class="fw-bold">@_resumen.PeriodosPagados</span></li>
-                    </ul>
+                    @if (_empleadoSeleccionado is null)
+                    {
+                        <p class="text-muted mb-0">No hay empleados activos registrados.</p>
+                    }
+                    else
+                    {
+                        <div class="profile-head">
+                            <div class="avatar avatar-lg">@Iniciales(_empleadoSeleccionado.NombreCompleto)</div>
+                            <div>
+                                <h5 class="mb-1">@_empleadoSeleccionado.NombreCompleto</h5>
+                                <div class="text-muted small">Empleado #@_empleadoSeleccionado.NumeroEmpleado</div>
+                                <span class="badge rounded-pill @(_empleadoSeleccionado.Activo ? "bg-success" : "bg-secondary")">
+                                    @(_empleadoSeleccionado.Activo ? "Activo" : "Inactivo")
+                                </span>
+                            </div>
+                        </div>
+                        <div class="profile-contact">
+                            @if (!string.IsNullOrWhiteSpace(_empleadoSeleccionado.Telefono))
+                            {
+                                <div><AppIcon Name="phone" /> @_empleadoSeleccionado.Telefono</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(_empleadoSeleccionado.Correo))
+                            {
+                                <div><AppIcon Name="mail" /> @_empleadoSeleccionado.Correo</div>
+                            }
+                            <div><AppIcon Name="calendar" /> Ingreso: @_empleadoSeleccionado.FechaIngreso.ToString("dd/MM/yyyy")</div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header">Detalles Laborales</div>
+                <div class="card-body">
+                    @if (_empleadoSeleccionado is null)
+                    {
+                        <p class="text-muted small mb-0">Sin información laboral.</p>
+                    }
+                    else
+                    {
+                        <dl class="detail-list">
+                            <div><dt>Número de empleado</dt><dd>@_empleadoSeleccionado.NumeroEmpleado</dd></div>
+                            <div><dt>Tipo de sueldo</dt><dd>@(_empleadoSeleccionado.TipoSueldoActual ?? "Sin configurar")</dd></div>
+                            <div>
+                                <dt>Estado</dt>
+                                <dd>
+                                    <span class="badge @(_empleadoSeleccionado.Activo ? "bg-success" : "bg-secondary")">
+                                        @(_empleadoSeleccionado.Activo ? "Activo" : "Baja")
+                                    </span>
+                                </dd>
+                            </div>
+                            <div><dt>Fecha de ingreso</dt><dd>@_empleadoSeleccionado.FechaIngreso.ToString("dd/MM/yyyy")</dd></div>
+                            <div><dt>Sueldo vigente</dt><dd>@(_empleadoSeleccionado.SueldoActual.HasValue ? _empleadoSeleccionado.SueldoActual.Value.ToString("C2") : "Sin configurar")</dd></div>
+                            <div><dt>Tarifa H. Extra</dt><dd>@(_empleadoSeleccionado.TarifaHoraExtraActual.HasValue ? _empleadoSeleccionado.TarifaHoraExtraActual.Value.ToString("C2") : "Sin configurar")</dd></div>
+                        </dl>
+                    }
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Línea de Tiempo / Asistencia</div>
+                <div class="card-body">
+                    @if (_empleadoSeleccionado is null)
+                    {
+                        <p class="text-muted small mb-0">Selecciona un empleado para ver su línea de tiempo.</p>
+                    }
+                    else if (_eventosHoy.Count == 0)
+                    {
+                        <p class="text-muted small mb-0">Sin marcaciones registradas hoy.</p>
+                    }
+                    else
+                    {
+                        <div class="timeline">
+                            @foreach (var ev in _eventosHoy.OrderBy(e => e.FechaHoraEfectiva))
+                            {
+                                <div class="timeline-item">
+                                    <div class="timeline-icon">
+                                        <AppIcon Name="@IconoEvento(ev.TipoEventoEfectivo)" />
+                                    </div>
+                                    <div>
+                                        <div class="fw-semibold">@TipoEventoAsistencia.Etiqueta(ev.TipoEventoEfectivo)</div>
+                                        <div class="text-muted small">@ev.FechaHoraEfectiva.ToString("dd MMM, HH:mm")</div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card shadow-sm text-center h-100">
+
+        <!-- Columna central -->
+        <div class="col-xl-6 col-lg-8">
+            <div class="card mb-4">
+                <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+                    <div class="search-box">
+                        <AppIcon Name="search" />
+                        <input class="form-control" placeholder="Buscar empleado por número o nombre..." @bind="_filtro" @bind:event="oninput" />
+                    </div>
+                    <span class="badge bg-light text-muted border">Solo activos</span>
+                    <a class="btn btn-primary text-nowrap" href="empleados">
+                        <AppIcon Name="plus" /> Nuevo Empleado
+                    </a>
+                    <a class="btn btn-outline-primary text-nowrap" href="asistencia">
+                        <AppIcon Name="fingerprint" /> Registrar Marcación
+                    </a>
+                </div>
+            </div>
+
+            <div class="employee-tabs">
+                @foreach (var tab in Tabs)
+                {
+                    <button class="employee-tab @(_tabActiva == tab.Key ? "active" : "")" @onclick="() => _tabActiva = tab.Key">
+                        <AppIcon Name="@tab.Icon" /> @tab.Label
+                    </button>
+                }
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>@TituloTab</span>
+                    @if (_empleadoSeleccionado is not null)
+                    {
+                        <span class="badge bg-light text-muted border">@_empleadoSeleccionado.NombreCompleto</span>
+                    }
+                </div>
                 <div class="card-body">
-                    <div class="text-muted small">Total pagado este mes</div>
-                    <div class="fs-3 fw-bold text-success">@_resumen.TotalPagadoMes.ToString("C2")</div>
+                    @if (_empleadoSeleccionado is null)
+                    {
+                        <p class="text-muted mb-0">No hay empleados activos registrados.</p>
+                    }
+                    else if (_tabActiva == "resumen")
+                    {
+                        <div class="row g-4">
+                            <div class="col-md-4 info-block">
+                                <h6>Contacto</h6>
+                                <div class="info-line">
+                                    <AppIcon Name="mail" />
+                                    <div>
+                                        <span class="text-muted">Correo</span>
+                                        <div>@(_empleadoSeleccionado.Correo ?? "—")</div>
+                                    </div>
+                                </div>
+                                <div class="info-line">
+                                    <AppIcon Name="phone" />
+                                    <div>
+                                        <span class="text-muted">Teléfono</span>
+                                        <div>@(_empleadoSeleccionado.Telefono ?? "—")</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4 info-block">
+                                <h6>Condiciones</h6>
+                                <div class="info-line">
+                                    <AppIcon Name="cash" />
+                                    <div>
+                                        <span class="text-muted">Sueldo vigente</span>
+                                        <div>@(_empleadoSeleccionado.SueldoActual.HasValue ? _empleadoSeleccionado.SueldoActual.Value.ToString("C2") : "Sin configurar")</div>
+                                    </div>
+                                </div>
+                                <div class="info-line">
+                                    <AppIcon Name="hourglass" />
+                                    <div>
+                                        <span class="text-muted">Tarifa H. Extra</span>
+                                        <div>@(_empleadoSeleccionado.TarifaHoraExtraActual.HasValue ? _empleadoSeleccionado.TarifaHoraExtraActual.Value.ToString("C2") : "Sin configurar")</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4 info-block">
+                                <h6>Estatus de Horario</h6>
+                                <div class="info-line">
+                                    <AppIcon Name="clock" />
+                                    <div>
+                                        <span class="text-muted">Horario</span>
+                                        <div>@(_empleadoSeleccionado.HorarioActual ?? "Sin asignar")</div>
+                                    </div>
+                                </div>
+                                <div class="info-line">
+                                    <AppIcon Name="calendar" />
+                                    <div>
+                                        <span class="text-muted">Ingreso</span>
+                                        <div>@_empleadoSeleccionado.FechaIngreso.ToString("dd/MM/yyyy")</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else if (_tabActiva == "personal")
+                    {
+                        <div class="row g-4">
+                            <div class="col-md-6 info-block">
+                                <h6>Información Personal</h6>
+                                <div class="info-line"><AppIcon Name="user" /><div><span class="text-muted">Nombre</span><div>@_empleadoSeleccionado.NombreCompleto</div></div></div>
+                                <div class="info-line"><AppIcon Name="mail" /><div><span class="text-muted">Correo</span><div>@(_empleadoSeleccionado.Correo ?? "—")</div></div></div>
+                                <div class="info-line"><AppIcon Name="phone" /><div><span class="text-muted">Teléfono</span><div>@(_empleadoSeleccionado.Telefono ?? "—")</div></div></div>
+                            </div>
+                            <div class="col-md-6 info-block">
+                                <h6>Datos Laborales</h6>
+                                <div class="info-line"><AppIcon Name="calendar" /><div><span class="text-muted">Fecha de ingreso</span><div>@_empleadoSeleccionado.FechaIngreso.ToString("dd/MM/yyyy")</div></div></div>
+                                <div class="info-line"><AppIcon Name="calendar-check" /><div><span class="text-muted">Estado</span><div>@(_empleadoSeleccionado.Activo ? "Activo" : "Inactivo")</div></div></div>
+                            </div>
+                        </div>
+                    }
+                    else if (_tabActiva == "horario")
+                    {
+                        <div class="row g-4">
+                            <div class="col-md-6 info-block">
+                                <h6>Horario y Jornada</h6>
+                                <div class="info-line"><AppIcon Name="clock" /><div><span class="text-muted">Horario vigente</span><div>@(_empleadoSeleccionado.HorarioActual ?? "Sin asignar")</div></div></div>
+                            </div>
+                            <div class="col-md-6 info-block">
+                                <h6>Acceso</h6>
+                                <a class="btn btn-outline-primary" href="@($"empleados/{_empleadoSeleccionado.Id}")">
+                                    <AppIcon Name="pencil" /> Configurar sueldo y horario
+                                </a>
+                            </div>
+                        </div>
+                    }
+                    else if (_tabActiva == "asistencia")
+                    {
+                        if (_eventosHoy.Count == 0)
+                        {
+                            <p class="text-muted mb-0">Sin marcaciones registradas hoy.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th>Evento</th>
+                                            <th>Hora</th>
+                                            <th>Origen</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var ev in _eventosHoy.OrderBy(e => e.FechaHoraEfectiva))
+                                        {
+                                            <tr>
+                                                <td>@TipoEventoAsistencia.Etiqueta(ev.TipoEventoEfectivo)</td>
+                                                <td>@ev.FechaHoraEfectiva.ToString("HH:mm")</td>
+                                                <td>@ev.Origen</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    }
+                    else if (_tabActiva == "sueldos")
+                    {
+                        if (_historialSueldos.Count == 0)
+                        {
+                            <p class="text-muted mb-0">Sin historial de sueldos registrado.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th>Tipo</th>
+                                            <th>Importe</th>
+                                            <th>Inicio</th>
+                                            <th>Fin</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var s in _historialSueldos)
+                                        {
+                                            <tr>
+                                                <td>@s.TipoSueldoNombre</td>
+                                                <td>@s.Importe.ToString("C2")</td>
+                                                <td>@s.FechaInicioVigencia.ToString("dd/MM/yyyy")</td>
+                                                <td>@(s.FechaFinVigencia?.ToString("dd/MM/yyyy") ?? "Vigente")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Tabla / Lista de Empleados</span>
+                    <span class="badge bg-light text-muted border">@EmpleadosFiltrados.Count() empleados</span>
+                </div>
+                <div class="card-body p-0">
+                    @if (_empleados.Count == 0)
+                    {
+                        <div class="p-4 text-muted">No hay empleados activos registrados.</div>
+                    }
+                    else if (!EmpleadosFiltrados.Any())
+                    {
+                        <div class="p-4 text-muted">No se encontraron empleados con ese criterio.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>No.</th>
+                                        <th>Empleado</th>
+                                        <th>Ingreso</th>
+                                        <th>Sueldo</th>
+                                        <th>Tarifa H.E.</th>
+                                        <th>Horario</th>
+                                        <th>Estado</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var e in EmpleadosFiltrados)
+                                    {
+                                        <tr class="@(_empleadoSeleccionadoId == e.Id ? "table-active" : "")">
+                                            <td>@e.NumeroEmpleado</td>
+                                            <td class="fw-semibold">@e.NombreCompleto</td>
+                                            <td>@e.FechaIngreso.ToString("dd/MM/yyyy")</td>
+                                            <td>@(e.SueldoActual.HasValue ? e.SueldoActual.Value.ToString("C2") : "Sin configurar")</td>
+                                            <td>@(e.TarifaHoraExtraActual.HasValue ? e.TarifaHoraExtraActual.Value.ToString("C2") : "Sin configurar")</td>
+                                            <td>@(e.HorarioActual ?? "Sin asignar")</td>
+                                            <td>
+                                                <span class="badge @(e.Activo ? "bg-success" : "bg-secondary")">
+                                                    @(e.Activo ? "Activo" : "Baja")
+                                                </span>
+                                            </td>
+                                            <td class="text-end text-nowrap">
+                                                <button class="btn btn-icon me-1 @(_empleadoSeleccionadoId == e.Id ? "active" : "")"
+                                                        @onclick="() => SeleccionarEmpleadoAsync(e.Id)"
+                                                        title="Seleccionar para el resumen">
+                                                    <AppIcon Name="user" />
+                                                </button>
+                                                <a class="btn btn-icon" href="@($"empleados/{e.Id}")" title="Configurar empleado">
+                                                    <AppIcon Name="pencil" />
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card shadow-sm text-center h-100">
+
+        <!-- Columna derecha -->
+        <div class="col-xl-3 col-lg-12">
+            <div class="card mb-4">
+                <div class="card-header">Asistencia y Métricas</div>
                 <div class="card-body">
-                    <div class="text-muted small">Fecha</div>
-                    <div class="fs-5 fw-bold">@_resumen.Hoy.ToString("yyyy-MM-dd")</div>
+                    <div class="metric-widget">
+                        <div class="metric-ring" style="@($"--pct:{PorcentajeAsistencia}")">
+                            <div class="metric-ring-label">
+                                <span>Asistencia</span>
+                                <strong>@PorcentajeAsistencia%</strong>
+                            </div>
+                        </div>
+                        <div class="metric-legend">
+                            <div><span class="dot dot-success"></span> Asistencias <strong>@_resumen.AsistenciasHoy</strong></div>
+                            <div><span class="dot dot-warning"></span> Retardos <strong>@_resumen.RetardosHoy</strong></div>
+                            <div><span class="dot dot-danger"></span> Faltas <strong>@_resumen.FaltasHoy</strong></div>
+                        </div>
+                    </div>
+                    <div class="small text-muted mt-3">@_resumen.EmpleadosActivos empleados activos</div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header">Vacaciones y Permisos</div>
+                <div class="card-body">
+                    @if (_saldo is null)
+                    {
+                        <p class="text-muted small mb-0">Selecciona un empleado para consultar su saldo.</p>
+                    }
+                    else
+                    {
+                        <div class="stat-value">@_saldo.DiasDisponibles <span class="fs-6 fw-normal text-muted">Días Disponibles</span></div>
+                        <div class="progress mt-2">
+                            <div class="progress-bar" style="@($"width:{PorcentajeVacaciones}%")"></div>
+                        </div>
+                        <div class="small text-muted mt-2">
+                            Correspondientes: @_saldo.DiasCorrespondientes · Disfrutados: @_saldo.DiasDisfrutados
+                        </div>
+                        <a class="btn btn-link btn-sm px-0 mt-1" href="vacaciones">Ver vacaciones</a>
+                    }
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header">Lector USB Biométrico</div>
+                <div class="card-body">
+                    <div class="widget-status">
+                        <span class="status-dot"></span>
+                        <div>
+                            <div class="fw-semibold small">Estado: Pendiente de hardware</div>
+                            <div class="text-muted small">DigitalPersona U.are.U 4500 · Fase 7</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Próxima Nómina</div>
+                <div class="card-body">
+                    @if (_proximoPeriodo is null)
+                    {
+                        <p class="text-muted small mb-0">No hay periodos de nómina configurados.</p>
+                    }
+                    else
+                    {
+                        <div class="small text-muted">
+                            @_proximoPeriodo.FechaInicio.ToString("dd MMM") - @_proximoPeriodo.FechaFin.ToString("dd MMM yyyy")
+                        </div>
+                        <span class="badge bg-primary mt-1">@_proximoPeriodo.Estado</span>
+                        <div class="stat-value mt-3">@_resumen.TotalPagadoMes.ToString("C2")</div>
+                        <div class="small text-muted">Pagado este mes</div>
+                        <a class="btn btn-link btn-sm px-0 mt-1" href="nomina">Ir a Nómina</a>
+                    }
                 </div>
             </div>
         </div>
@@ -84,11 +493,127 @@ else
 
 @code {
     private DashboardResumenDto _resumen = new();
+    private List<EmpleadoListadoDto> _empleados = new();
+    private EmpleadoListadoDto? _empleadoSeleccionado;
+    private int _empleadoSeleccionadoId;
+    private List<EventoAsistenciaDto> _eventosHoy = new();
+    private List<HistorialSueldoDto> _historialSueldos = new();
+    private List<PeriodoNomina> _periodos = new();
+    private PeriodoNomina? _proximoPeriodo;
+    private SaldoVacacionesDto? _saldo;
     private bool _cargando = true;
+    private string _filtro = string.Empty;
+    private string _tabActiva = "resumen";
+    private string _usuarioNombre = "Usuario";
+
+    private static readonly (string Key, string Label, string Icon)[] Tabs =
+    {
+        ("resumen", "Resumen de Empleado", "user"),
+        ("personal", "Información Personal", "mail"),
+        ("horario", "Horarios y Jornada", "clock"),
+        ("asistencia", "Asistencia", "calendar-check"),
+        ("sueldos", "Historial de Sueldos", "cash")
+    };
+
+    private string TituloTab =>
+        Tabs.FirstOrDefault(t => t.Key == _tabActiva).Label ?? "Resumen de Empleado";
+
+    private IEnumerable<EmpleadoListadoDto> EmpleadosFiltrados
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_filtro))
+                return _empleados;
+
+            string filtro = _filtro.Trim();
+            return _empleados.Where(e =>
+                e.NumeroEmpleado.Contains(filtro, StringComparison.OrdinalIgnoreCase) ||
+                e.NombreCompleto.Contains(filtro, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    private int PorcentajeAsistencia
+    {
+        get
+        {
+            int total = _resumen.AsistenciasHoy + _resumen.RetardosHoy + _resumen.FaltasHoy;
+            return total == 0 ? 0 : (int)Math.Round(_resumen.AsistenciasHoy * 100.0 / total);
+        }
+    }
+
+    private int PorcentajeVacaciones
+    {
+        get
+        {
+            if (_saldo is null || _saldo.DiasCorrespondientes <= 0)
+                return 0;
+
+            return Math.Clamp((int)Math.Round(_saldo.DiasDisponibles * 100.0 / _saldo.DiasCorrespondientes), 0, 100);
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        _usuarioNombre = state.User.FindFirst("NombreCompleto")?.Value
+            ?? state.User.Identity?.Name
+            ?? "Usuario";
+
         _resumen = await DashboardService.ObtenerResumenAsync();
+        _empleados = await EmpleadoService.ObtenerTodosAsync(null, true);
+
+        _periodos = await NominaService.ObtenerPeriodosAsync();
+        _proximoPeriodo = _periodos
+            .Where(p => p.Estado == "Abierto")
+            .OrderBy(p => p.FechaInicio)
+            .FirstOrDefault()
+            ?? _periodos.OrderByDescending(p => p.FechaFin).FirstOrDefault();
+
         _cargando = false;
     }
+
+    private async Task OnEmpleadoSeleccionadoChangedAsync(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int empleadoId))
+            await SeleccionarEmpleadoAsync(empleadoId);
+    }
+
+    private async Task SeleccionarEmpleadoAsync(int empleadoId)
+    {
+        _empleadoSeleccionadoId = empleadoId;
+        _empleadoSeleccionado = _empleados.FirstOrDefault(e => e.Id == empleadoId);
+        _saldo = null;
+        _eventosHoy = new List<EventoAsistenciaDto>();
+        _historialSueldos = new List<HistorialSueldoDto>();
+        _tabActiva = "resumen";
+
+        if (_empleadoSeleccionado is null)
+            return;
+
+        _saldo = await VacacionesService.CalcularSaldoAsync(_empleadoSeleccionado.Id);
+        _eventosHoy = await AsistenciaService.ObtenerEventosPorFechaAsync(DateTime.Today, _empleadoSeleccionado.Id);
+        _historialSueldos = await EmpleadoService.ObtenerHistorialSueldosAsync(_empleadoSeleccionado.Id);
+    }
+
+    private static string Iniciales(string? nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre))
+            return "US";
+
+        var partes = nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (partes.Length == 0)
+            return "US";
+
+        string iniciales = string.Concat(partes.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+        return iniciales.Length == 0 ? "US" : iniciales;
+    }
+
+    private static string IconoEvento(string tipo) => tipo switch
+    {
+        TipoEventoAsistencia.Entrada => "arrow-right",
+        TipoEventoAsistencia.SalidaComida => "clock",
+        TipoEventoAsistencia.EntradaComida => "clock",
+        TipoEventoAsistencia.Salida => "arrow-left",
+        _ => "clock"
+    };
 }

@@ -1,7 +1,7 @@
 # 07 - Estado del desarrollo
 
-**Última actualización:** 2026-12-12
-**Fase actual:** Fases 1–6 completadas - Fase 7 en espera de hardware (lector USB U.are.U 4500)
+**Última actualización:** 2026-12-15
+**Fase actual:** Fases 1–6 completadas - Fase 7 en espera de hardware - Fase 8 (rediseño visual) completada
 
 ---
 
@@ -65,6 +65,17 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 1. ~~Dashboard operativo~~ — completado (`DashboardService` + pantalla `Dashboard` en la página de inicio).
 2. ~~Ampliar reportes~~ — completado (desglose de nómina por periodo + exportación a CSV).
 3. ~~Revisar el cálculo de vacaciones por antigüedad~~ — completado (días por año conforme a LFT, no acumulables; saldo por periodo).
+
+### Fase 8 completada — Rediseño visual (UI/UX)
+
+Se rediseñó el layout y la interfaz con el estilo HR Service Desk / Dashboard SaaS:
+
+- Header superior unificado con marca, navegación horizontal con iconos, perfil del usuario y cierre de sesión.
+- Sistema de diseño en `wwwroot/app.css` (fondo `#F4F7FB`, tarjetas con bordes suaves y sombra, tipografía Inter/Segoe UI, botones, badges y tablas).
+- Dashboard de 3 columnas: selector/listado de empleados para elegir el resumen, perfil, detalles laborales, línea de tiempo, pestañas, métricas, vacaciones y próxima nómina.
+- `Pages/Empleados/` modernizado (búsqueda, tarjeta de listado, badges y acciones compactas).
+
+No se modificaron `Services`, `Models` ni `DTOs`; la lógica de negocio quedó intacta.
 
 ## 7. Reglas configuradas: estado del cableado
 
