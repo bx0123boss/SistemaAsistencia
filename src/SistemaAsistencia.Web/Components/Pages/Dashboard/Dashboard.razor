@@ -1,0 +1,94 @@
+@page "/"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Services
+@inject DashboardService DashboardService
+
+<PageTitle>Dashboard - Sistema de Asistencia</PageTitle>
+
+<h3 class="mb-3">Dashboard</h3>
+
+@if (_cargando)
+{
+    <p class="text-muted">Cargando...</p>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm text-center">
+                <div class="card-body">
+                    <div class="text-muted small">Empleados activos</div>
+                    <div class="fs-3 fw-bold">@_resumen.EmpleadosActivos</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm text-center">
+                <div class="card-body">
+                    <div class="text-muted small">Asistencias hoy</div>
+                    <div class="fs-3 fw-bold">@_resumen.AsistenciasHoy</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm text-center">
+                <div class="card-body">
+                    <div class="text-muted small">Retardos hoy</div>
+                    <div class="fs-3 fw-bold text-warning">@_resumen.RetardosHoy</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm text-center">
+                <div class="card-body">
+                    <div class="text-muted small">Faltas hoy</div>
+                    <div class="fs-3 fw-bold text-danger">@_resumen.FaltasHoy</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header fw-semibold">Periodos de nómina</div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-0">
+                        <li class="d-flex justify-content-between py-1"><span>Abiertos</span><span class="fw-bold">@_resumen.PeriodosAbiertos</span></li>
+                        <li class="d-flex justify-content-between py-1"><span>Calculados</span><span class="fw-bold">@_resumen.PeriodosCalculados</span></li>
+                        <li class="d-flex justify-content-between py-1"><span>Pagados</span><span class="fw-bold">@_resumen.PeriodosPagados</span></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm text-center h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Total pagado este mes</div>
+                    <div class="fs-3 fw-bold text-success">@_resumen.TotalPagadoMes.ToString("C2")</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm text-center h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Fecha</div>
+                    <div class="fs-5 fw-bold">@_resumen.Hoy.ToString("yyyy-MM-dd")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private DashboardResumenDto _resumen = new();
+    private bool _cargando = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _resumen = await DashboardService.ObtenerResumenAsync();
+        _cargando = false;
+    }
+}

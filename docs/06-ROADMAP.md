@@ -46,3 +46,8 @@ El desarrollo se ejecutará por fases incrementales. Cada fase deberá compilar,
 - [ ] Evaluar SDK y seguridad para **DigitalPersona U.are.U 4500**.
 - [ ] Implementar aplicación cliente ligera en C# que capture el evento biométrico y registre en `EventosAsistencia` con `Origen = 'Biometrico'` y `DispositivoId`.
 - [ ] Validar operación en entorno real.
+
+## Pendientes (mejoras post-Fase 6)
+- [x] Dashboard operativo: indicadores de empleados activos, asistencia/retardos/faltas del día, periodos de nómina y pagos recientes.
+- [x] Ampliar reportes: desglose de nómina por periodo (reutilizando `NominaService`) y exportación a CSV.
+- [x] Revisar el cálculo de vacaciones por antigüedad (días conforme a LFT, no acumulables) y su integración con la prima vacacional.

@@ -127,6 +127,7 @@ public class SaldoVacacionesDto
     public string NombreEmpleado { get; set; } = string.Empty;
     public DateTime FechaIngreso { get; set; }
     public int AniosAntiguedad { get; set; }
+    public DateTime PeriodoInicio { get; set; }
     public int DiasCorrespondientes { get; set; }
     public int DiasDisfrutados { get; set; }
     public int DiasDisponibles => Math.Max(0, DiasCorrespondientes - DiasDisfrutados);

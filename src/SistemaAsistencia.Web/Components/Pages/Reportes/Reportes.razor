@@ -1,9 +1,13 @@
 @page "/reportes"
 @attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
 @rendermode InteractiveServer
+@using System.Globalization
 @using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
 @using SistemaAsistencia.Web.Services
 @inject ReporteService ReporteService
+@inject NominaService NominaService
+@inject IJSRuntime JS
 
 <PageTitle>Reportes - Sistema de Asistencia</PageTitle>
 
@@ -32,7 +36,10 @@
 }
 
 <div class="card shadow-sm mb-4">
-    <div class="card-header fw-semibold">Resumen de asistencia por empleado (@_resumen.Count)</div>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Resumen de asistencia por empleado (@_resumen.Count)</span>
+        <button class="btn btn-sm btn-outline-primary" disabled="@(_resumen.Count == 0)" @onclick="ExportarAsistenciaAsync">Exportar CSV</button>
+    </div>
     <div class="card-body">
         @if (_cargando)
         {
@@ -77,8 +84,101 @@
     </div>
 </div>
 
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Nómina por periodo</div>
+    <div class="card-body">
+        <div class="row g-2 align-items-end mb-3">
+            <div class="col-md-4">
+                <label class="form-label">Periodo</label>
+                <select class="form-select" value="@_periodoSeleccionadoId" @onchange="OnPeriodoChangedAsync">
+                    <option value="0">-- Selecciona --</option>
+                    @foreach (var p in _periodos)
+                    {
+                        <option value="@p.Id">@p.FechaInicio.ToString("yyyy-MM-dd") al @p.FechaFin.ToString("yyyy-MM-dd") (@p.Estado)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <button class="btn btn-sm btn-outline-primary" disabled="@(_nominaEmpleados.Count == 0)" @onclick="ExportarNominaAsync">Exportar CSV</button>
+            </div>
+        </div>
+
+        @if (_nominaEmpleados.Count == 0)
+        {
+            <div class="alert alert-info">Selecciona un periodo con nómina calculada.</div>
+        }
+        else
+        {
+            <div class="table-responsive mb-3">
+                <table class="table table-sm table-striped align-middle">
+                    <thead>
+                        <tr>
+                            <th>Empleado</th>
+                            <th>Sueldo base</th>
+                            <th>Percepciones</th>
+                            <th>Deducciones</th>
+                            <th>Neto</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var emp in _nominaEmpleados)
+                        {
+                            <tr>
+                                <td>@emp.NumeroEmpleado - @emp.NombreEmpleado</td>
+                                <td>@emp.SueldoBase.ToString("C2")</td>
+                                <td>@emp.TotalPercepciones.ToString("C2")</td>
+                                <td>@emp.TotalDeducciones.ToString("C2")</td>
+                                <td><strong>@emp.TotalNeto.ToString("C2")</strong></td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => VerDetalleNominaAsync(emp)">Desglose</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (_detalleNombre is not null)
+            {
+                <h6>Desglose de @_detalleNombre</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Concepto</th>
+                                <th>Tipo</th>
+                                <th>Descripción</th>
+                                <th>Cantidad</th>
+                                <th>Unitario</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var d in _detalleNomina)
+                            {
+                                <tr>
+                                    <td>@d.ConceptoNombre</td>
+                                    <td><span class="badge @(d.TipoConcepto == "Percepcion" ? "bg-success" : "bg-danger")">@d.TipoConcepto</span></td>
+                                    <td>@d.Descripcion</td>
+                                    <td>@d.Cantidad.ToString("0.##")</td>
+                                    <td>@d.ImporteUnitario.ToString("C2")</td>
+                                    <td>@d.ImporteTotal.ToString("C2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </div>
+</div>
+
 <div class="card shadow-sm">
-    <div class="card-header fw-semibold">Historial de pagos (@_pagos.Count)</div>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Historial de pagos (@_pagos.Count)</span>
+        <button class="btn btn-sm btn-outline-primary" disabled="@(_pagos.Count == 0)" @onclick="ExportarPagosAsync">Exportar CSV</button>
+    </div>
     <div class="card-body">
         @if (_pagos.Count == 0)
         {
@@ -125,8 +225,15 @@
     private bool _cargando = true;
     private string? _mensaje;
 
+    private List<PeriodoNomina> _periodos = new();
+    private int _periodoSeleccionadoId;
+    private List<NominaEmpleadoListadoDto> _nominaEmpleados = new();
+    private string? _detalleNombre;
+    private List<DetalleNominaDto> _detalleNomina = new();
+
     protected override async Task OnInitializedAsync()
     {
+        _periodos = await NominaService.ObtenerPeriodosAsync();
         await CargarAsync();
     }
 
@@ -147,5 +254,80 @@
         {
             _cargando = false;
         }
+    }
+
+    private async Task OnPeriodoChangedAsync(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int pid))
+        {
+            _periodoSeleccionadoId = pid;
+            _detalleNombre = null;
+            _detalleNomina.Clear();
+            _nominaEmpleados.Clear();
+
+            if (pid == 0)
+                return;
+
+            var resumen = await NominaService.ObtenerResumenPorPeriodoAsync(pid);
+            if (resumen is not null)
+                _nominaEmpleados = await NominaService.ObtenerEmpleadosNominaAsync(resumen.Id);
+        }
+    }
+
+    private async Task VerDetalleNominaAsync(NominaEmpleadoListadoDto emp)
+    {
+        _detalleNombre = $"{emp.NumeroEmpleado} - {emp.NombreEmpleado}";
+        _detalleNomina = await NominaService.ObtenerDetalleEmpleadoAsync(emp.Id);
+    }
+
+    private async Task DescargarCsvAsync(string nombre, string csv)
+    {
+        await JS.InvokeVoidAsync("descargarArchivo", nombre, csv);
+    }
+
+    private async Task ExportarAsistenciaAsync()
+    {
+        var cabeceras = new[] { "Empleado", "DiasRegistro", "Faltas", "DiasRetardo", "MinRetardo", "HorasTrabajadas", "HorasExtra" };
+        var filas = _resumen.Select(r => new[]
+        {
+            $"{r.NumeroEmpleado} {r.NombreCompleto}",
+            r.DiasRegistrados.ToString(),
+            r.Faltas.ToString(),
+            r.DiasConRetardo.ToString(),
+            r.MinutosRetardo.ToString(),
+            r.HorasTrabajadas.ToString("0.##", CultureInfo.InvariantCulture),
+            r.HorasExtra.ToString("0.##", CultureInfo.InvariantCulture)
+        });
+        await DescargarCsvAsync("resumen-asistencia.csv", ExportadorCsv.Generar(cabeceras, filas));
+    }
+
+    private async Task ExportarNominaAsync()
+    {
+        var cabeceras = new[] { "Empleado", "SueldoBase", "Percepciones", "Deducciones", "Neto" };
+        var filas = _nominaEmpleados.Select(e => new[]
+        {
+            $"{e.NumeroEmpleado} {e.NombreEmpleado}",
+            e.SueldoBase.ToString("0.00", CultureInfo.InvariantCulture),
+            e.TotalPercepciones.ToString("0.00", CultureInfo.InvariantCulture),
+            e.TotalDeducciones.ToString("0.00", CultureInfo.InvariantCulture),
+            e.TotalNeto.ToString("0.00", CultureInfo.InvariantCulture)
+        });
+        await DescargarCsvAsync("nomina-periodo.csv", ExportadorCsv.Generar(cabeceras, filas));
+    }
+
+    private async Task ExportarPagosAsync()
+    {
+        var cabeceras = new[] { "Empleado", "PeriodoInicio", "PeriodoFin", "FechaPago", "Importe", "Metodo", "Referencia" };
+        var filas = _pagos.Select(p => new[]
+        {
+            $"{p.NumeroEmpleado} {p.NombreCompleto}",
+            p.FechaInicio.ToString("yyyy-MM-dd"),
+            p.FechaFin.ToString("yyyy-MM-dd"),
+            p.FechaPago.ToString("yyyy-MM-dd"),
+            p.Importe.ToString("0.00", CultureInfo.InvariantCulture),
+            p.MetodoPago,
+            p.Referencia ?? ""
+        });
+        await DescargarCsvAsync("historial-pagos.csv", ExportadorCsv.Generar(cabeceras, filas));
     }
 }

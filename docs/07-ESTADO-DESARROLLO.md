@@ -32,7 +32,7 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 | Vacaciones | Listo (`04_Incidencias_Y_Vacaciones.sql`) | Listo (`VacacionesService`) | Listo (`Vacaciones`) | Completado |
 | Horas Extras | Listo (`05_HorasExtras_Y_Nomina.sql`) | Listo (`HorasExtrasService`) | Listo (`HorasExtras`) | Completado |
 | Nómina y Pagos | Listo (`05_HorasExtras_Y_Nomina.sql` + `06_Nomina_Versionado_Y_HorasExtras_Origen.sql`) | Listo (`NominaService`) | Listo (`Nomina`) | Completado |
-| Dashboard y Reportes | Listo (consulta sobre tablas existentes) | Listo (`ReporteService`) | Listo (`Reportes`) | Completado |
+| Dashboard y Reportes | Listo (consulta sobre tablas existentes) | Listo (`DashboardService`, `ReporteService`) | Listo (`Dashboard`, `Reportes`) | Completado |
 | Pruebas unitarias | N/A | N/A | N/A | Omitidas por ahora (validación manual) |
 | Lector USB (U.are.U 4500) | Pendiente | Pendiente | Pendiente | En espera de hardware |
 
@@ -59,7 +59,12 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 
 1. **Fase 7 (en espera de hardware):** cuando tengas el lector **DigitalPersona U.are.U 4500**, evaluar su SDK e implementar la app cliente en C# (bandeja del sistema + popup) que registre en `EventosAsistencia` con `Origen = 'Biometrico'`.
 2. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
-3. (Opcional) Dashboard con indicadores operativos y reportes de nómina por periodo.
+
+### Pendientes (mejoras)
+
+1. ~~Dashboard operativo~~ — completado (`DashboardService` + pantalla `Dashboard` en la página de inicio).
+2. ~~Ampliar reportes~~ — completado (desglose de nómina por periodo + exportación a CSV).
+3. ~~Revisar el cálculo de vacaciones por antigüedad~~ — completado (días por año conforme a LFT, no acumulables; saldo por periodo).
 
 ## 7. Reglas configuradas: estado del cableado
 

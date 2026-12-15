@@ -44,20 +44,25 @@ public class VacacionesService
             nombreEmpleado = reader.GetString(1);
         }
 
+        int anios = CalcularAniosCumplidos(fechaIngreso, refDate);
+        DateTime inicioPeriodo = fechaIngreso.AddYears(anios);
+        int diasLey = CalcularDiasVacacionesLft(anios);
+
         const string sqlUsados = @"
             SELECT ISNULL(SUM(ISNULL(DiasAutorizados, DiasSolicitados)), 0)
             FROM dbo.Vacaciones
             WHERE EmpleadoId = @EmpleadoId
-              AND Estado = N'Autorizada';";
+              AND Estado = N'Autorizada'
+              AND FechaInicio >= @InicioPeriodo
+              AND FechaInicio <= @RefDate;";
 
         await using (var cmdUsados = new SqlCommand(sqlUsados, con))
         {
             cmdUsados.Parameters.AddWithValue("@EmpleadoId", empleadoId);
+            cmdUsados.Parameters.AddWithValue("@InicioPeriodo", inicioPeriodo);
+            cmdUsados.Parameters.AddWithValue("@RefDate", refDate);
             diasDisfrutados = Convert.ToInt32(await cmdUsados.ExecuteScalarAsync());
         }
-
-        int anios = CalcularAniosCumplidos(fechaIngreso, refDate);
-        int diasLey = CalcularDiasVacacionesLftAcumulados(anios);
 
         return new SaldoVacacionesDto
         {
@@ -65,6 +70,7 @@ public class VacacionesService
             NombreEmpleado = nombreEmpleado,
             FechaIngreso = fechaIngreso,
             AniosAntiguedad = anios,
+            PeriodoInicio = inicioPeriodo,
             DiasCorrespondientes = diasLey,
             DiasDisfrutados = diasDisfrutados
         };
@@ -207,18 +213,18 @@ public class VacacionesService
     }
 
     /// <summary>
-    /// Calcula los días acumulados conforme a la reforma de vacaciones dignas (LFT México, Art. 76).
+    /// Calcula los días de vacaciones del periodo anual conforme a la reforma de
+    /// vacaciones dignas (LFT México, Art. 76). Devuelve el derecho del año en
+    /// curso según la antigüedad (no es acumulable entre años).
     /// </summary>
-    private static int CalcularDiasVacacionesLftAcumulados(int aniosCumplidos)
+    private static int CalcularDiasVacacionesLft(int aniosCumplidos)
     {
-        int total = 0;
-        for (int anio = 1; anio <= aniosCumplidos; anio++)
-        {
-            int diasAnio = anio <= 5
-                ? 12 + (anio - 1) * 2
-                : 20 + ((anio - 6) / 5 + 1) * 2;
-            total += diasAnio;
-        }
-        return total;
+        if (aniosCumplidos <= 0)
+            return 0;
+
+        if (aniosCumplidos <= 5)
+            return 12 + (aniosCumplidos - 1) * 2; // 12, 14, 16, 18, 20
+
+        return 20 + ((aniosCumplidos - 6) / 5 + 1) * 2; // 22, 24, 26, ...
     }
 }
