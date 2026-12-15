@@ -259,6 +259,7 @@ public class NominaService
         string descuentoRetardoTipo = await _configuracion.ObtenerTextoAsync("Nomina.DescuentoRetardoTipo") ?? "Ninguno";
         int jornadaMinutos = await _configuracion.ObtenerEnteroAsync("Nomina.JornadaMinutos", 480);
         decimal primaDominical = await _configuracion.ObtenerDecimalAsync("Nomina.PrimaDominical", 0.25m);
+        decimal primaVacacional = await _configuracion.ObtenerDecimalAsync("Nomina.PrimaVacacional", 0.25m);
         var redondeo = ResolverRedondeo(redondeoCentavos);
 
         await using var con = await _conexion.AbrirConexionAsync();
@@ -284,7 +285,7 @@ public class NominaService
 
                 var renglones = ConstruirRenglonesCalculo(
                     tipoSueldo, sueldoBase, periodo, tramos, asistencias, horasExtras, conceptos,
-                    redondeo, descuentoRetardoTipo, jornadaMinutos, primaDominical);
+                    redondeo, descuentoRetardoTipo, jornadaMinutos, primaDominical, primaVacacional);
 
                 decimal perc = renglones.Where(r => r.EsPercepcion).Sum(r => r.ImporteTotal);
                 decimal ded = renglones.Where(r => !r.EsPercepcion).Sum(r => r.ImporteTotal);
@@ -849,7 +850,8 @@ public class NominaService
         MidpointRounding redondeo = MidpointRounding.AwayFromZero,
         string descuentoRetardoTipo = "Ninguno",
         int jornadaMinutos = 480,
-        decimal primaDominical = 0.25m)
+        decimal primaDominical = 0.25m,
+        decimal primaVacacional = 0.25m)
     {
         var renglones = new List<RenglonCalculo>();
 
@@ -935,6 +937,20 @@ public class NominaService
                     renglones.Add(new RenglonCalculo(
                         cRetardo.Id, false, $"Retardo del {r.Fecha:yyyy-MM-dd} ({r.MinutosRetardo} min)",
                         1m, importe, importe, "AsistenciaDiaria", r.Id.ToString()));
+                }
+            }
+
+            if (primaVacacional > 0 && conceptos.TryGetValue("Prima vacacional", out var cVac))
+            {
+                var diasVacaciones = asistencias.Where(a => a.Estado == "Vacaciones").ToList();
+                if (diasVacaciones.Count > 0)
+                {
+                    decimal totalPrima = diasVacaciones.Sum(v => TasaEnFecha(tramos, v.Fecha, sueldoBase));
+                    totalPrima = Math.Round(totalPrima * primaVacacional, 2, redondeo);
+
+                    renglones.Add(new RenglonCalculo(
+                        cVac.Id, true, $"Prima vacacional ({diasVacaciones.Count} días)",
+                        diasVacaciones.Count, totalPrima, totalPrima, "AsistenciaDiaria", null));
                 }
             }
         }

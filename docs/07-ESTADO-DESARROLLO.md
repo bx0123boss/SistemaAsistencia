@@ -58,9 +58,8 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 ## 6. Próximos pasos inmediatos
 
 1. **Fase 7 (en espera de hardware):** cuando tengas el lector **DigitalPersona U.are.U 4500**, evaluar su SDK e implementar la app cliente en C# (bandeja del sistema + popup) que registre en `EventosAsistencia` con `Origen = 'Biometrico'`.
-2. **Cablear las reglas restantes en el cálculo** (ver sección 7): prima vacacional, redondeo de minutos y tolerancia por defecto.
-3. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
-4. (Opcional) Dashboard con indicadores operativos y reportes de nómina por periodo.
+2. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
+3. (Opcional) Dashboard con indicadores operativos y reportes de nómina por periodo.
 
 ## 7. Reglas configuradas: estado del cableado
 
@@ -69,6 +68,6 @@ Infraestructura lista (tabla + UI + service). Estado de aplicación en el cálcu
 - ✅ Descuento por retardo (`Nomina.DescuentoRetardoTipo`: Ninguno/Proporcional/DiaCompleto, con `Nomina.JornadaMinutos` para prorrateo). Concepto `Descuento por retardo`.
 - ✅ Redondeo de centavos (`Nomina.RedondeoCentavos`: Floor/Round/Ceil) aplicado en el cálculo de nómina.
 - ✅ Prima por descanso obligatorio trabajado (`Nomina.PrimaDominical`): se marca `AsistenciaDiaria.TrabajoDescansoObligatorio` al laborar en descanso obligatorio y se genera el concepto `Pago por descanso obligatorio trabajado`.
-- ⏳ Prima vacacional (`Nomina.PrimaVacacional`) — requiere detectar los días de vacaciones del periodo.
-- ⏳ Redondeo de minutos (`Nomina.RedondeoMinutos`) — aún sin cablear.
-- ⏳ Tolerancia por defecto (`Nomina.ToleranciaRetardoDefault`) — se sigue usando la del horario.
+- ✅ Prima vacacional (`Nomina.PrimaVacacional`): se detectan los días con `EstadoAsistencia = 'Vacaciones'` y se genera el concepto `Prima vacacional`.
+- ✅ Redondeo de minutos (`Nomina.RedondeoMinutos`: Floor/Round/Ceil) aplicado a `MinutosTrabajados` y `MinutosComida` en el cálculo de asistencia.
+- ➖ Tolerancia por defecto (`Nomina.ToleranciaRetardoDefault`): reservada; la tolerancia real se configura por horario (`HorariosDias.ToleranciaRetardoMinutos`), que es más específica.

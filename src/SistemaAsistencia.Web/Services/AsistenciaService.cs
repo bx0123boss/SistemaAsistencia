@@ -13,12 +13,27 @@ public class AsistenciaService
 {
     private readonly Conexion _conexion;
     private readonly AuditoriaService _auditoria;
+    private readonly ConfiguracionService _configuracion;
 
-    public AsistenciaService(Conexion conexion, AuditoriaService auditoria)
+    public AsistenciaService(Conexion conexion, AuditoriaService auditoria, ConfiguracionService configuracion)
     {
         _conexion = conexion;
         _auditoria = auditoria;
+        _configuracion = configuracion;
     }
+
+    private async Task<MidpointRounding> ObtenerRedondeoMinutosAsync()
+    {
+        string? modo = await _configuracion.ObtenerTextoAsync("Nomina.RedondeoMinutos");
+        return ResolverRedondeoMinutos(modo);
+    }
+
+    private static MidpointRounding ResolverRedondeoMinutos(string? modo) => modo?.Trim() switch
+    {
+        "Floor" => MidpointRounding.ToNegativeInfinity,
+        "Ceil" => MidpointRounding.ToPositiveInfinity,
+        _ => MidpointRounding.ToEven
+    };
 
     public async Task<long> RegistrarEventoAsync(RegistrarEventoAsistenciaDto dto, int? operadorUsuarioId)
     {
@@ -26,6 +41,8 @@ public class AsistenciaService
             throw new InvalidOperationException("Tipo de evento de asistencia no válido.");
 
         DateTime fechaHora = CombinarFechaHora(dto.Fecha, dto.HoraTexto);
+
+        var redondeoMinutos = await ObtenerRedondeoMinutosAsync();
 
         await using var con = await _conexion.AbrirConexionAsync();
         await using var tx = (SqlTransaction)await con.BeginTransactionAsync();
@@ -69,7 +86,7 @@ public class AsistenciaService
                 con, tx, operadorUsuarioId, "EventosAsistencia", nuevoId.ToString(), "CREAR",
                 null, new { dto.EmpleadoId, FechaHora = fechaHora, dto.TipoEvento, dto.Origen });
 
-            await RecalcularDiaEmpleadoAsync(con, tx, dto.EmpleadoId, fechaHora.Date);
+            await RecalcularDiaEmpleadoAsync(con, tx, dto.EmpleadoId, fechaHora.Date, redondeoMinutos);
 
             await tx.CommitAsync();
             return nuevoId;
@@ -87,6 +104,8 @@ public class AsistenciaService
             throw new InvalidOperationException("Tipo de evento corregido no válido.");
 
         DateTime fechaHoraCorregida = CombinarFechaHora(dto.FechaCorregida, dto.HoraCorregidaTexto);
+
+        var redondeoMinutos = await ObtenerRedondeoMinutosAsync();
 
         await using var con = await _conexion.AbrirConexionAsync();
         await using var tx = (SqlTransaction)await con.BeginTransactionAsync();
@@ -148,10 +167,10 @@ public class AsistenciaService
                 new { FechaHora = fechaEfectivaPrevia, TipoEvento = tipoOriginal },
                 new { FechaHora = fechaHoraCorregida, TipoEvento = dto.TipoEventoCorregido, dto.Motivo });
 
-            await RecalcularDiaEmpleadoAsync(con, tx, empleadoId, fechaHoraCorregida.Date);
+            await RecalcularDiaEmpleadoAsync(con, tx, empleadoId, fechaHoraCorregida.Date, redondeoMinutos);
             if (fechaEfectivaPrevia.HasValue && fechaEfectivaPrevia.Value.Date != fechaHoraCorregida.Date)
             {
-                await RecalcularDiaEmpleadoAsync(con, tx, empleadoId, fechaEfectivaPrevia.Value.Date);
+                await RecalcularDiaEmpleadoAsync(con, tx, empleadoId, fechaEfectivaPrevia.Value.Date, redondeoMinutos);
             }
 
             await tx.CommitAsync();
@@ -168,6 +187,8 @@ public class AsistenciaService
         DateTime dia = fecha.Date;
         var empleadosIds = new List<int>();
 
+        var redondeoMinutos = await ObtenerRedondeoMinutosAsync();
+
         await using var con = await _conexion.AbrirConexionAsync();
         const string sqlEmps = "SELECT Id FROM dbo.Empleados WHERE Activo = 1;";
         await using (var cmd = new SqlCommand(sqlEmps, con))
@@ -181,7 +202,7 @@ public class AsistenciaService
         try
         {
             foreach (int empId in empleadosIds)
-                await RecalcularDiaEmpleadoAsync(con, tx, empId, dia);
+                await RecalcularDiaEmpleadoAsync(con, tx, empId, dia, redondeoMinutos);
 
             await tx.CommitAsync();
         }
@@ -369,7 +390,8 @@ public class AsistenciaService
         SqlConnection con,
         SqlTransaction tx,
         int empleadoId,
-        DateTime fecha)
+        DateTime fecha,
+        MidpointRounding redondeoMinutos)
     {
         DateTime dia = fecha.Date;
         byte diaSemana = dia.DayOfWeek == DayOfWeek.Sunday ? (byte)7 : (byte)dia.DayOfWeek;
@@ -377,7 +399,7 @@ public class AsistenciaService
         var horario = await ObtenerHorarioProgramadoAsync(con, tx, empleadoId, dia, diaSemana);
         var eventos = await ObtenerEventosEfectivosDiaAsync(con, tx, empleadoId, dia);
 
-        var resumen = EvaluarAsistenciaDia(dia, horario, eventos);
+        var resumen = EvaluarAsistenciaDia(dia, horario, eventos, redondeoMinutos);
         await AplicarJustificacionesYDescansosAsync(con, tx, empleadoId, dia, eventos.Count > 0, resumen);
 
         const string sqlUpsert = @"
@@ -620,7 +642,8 @@ public class AsistenciaService
     private static AsistenciaDiaria EvaluarAsistenciaDia(
         DateTime dia,
         HorarioDia? horario,
-        List<(DateTime FechaHora, string TipoEvento)> eventos)
+        List<(DateTime FechaHora, string TipoEvento)> eventos,
+        MidpointRounding redondeoMinutos)
     {
         var resultado = new AsistenciaDiaria { Fecha = dia };
         var inconsistencias = new List<string>();
@@ -668,11 +691,11 @@ public class AsistenciaService
             inconsistencias.Add("Salida anterior a la Entrada de comer.");
 
         if (dtSalComida.HasValue && dtEntComida.HasValue && dtEntComida >= dtSalComida)
-            resultado.MinutosComida = (int)Math.Round((dtEntComida.Value - dtSalComida.Value).TotalMinutes);
+            resultado.MinutosComida = (int)Math.Round((dtEntComida.Value - dtSalComida.Value).TotalMinutes, 0, redondeoMinutos);
 
         if (dtEntrada.HasValue && dtSalida.HasValue && dtSalida >= dtEntrada)
         {
-            int totalMin = (int)Math.Round((dtSalida.Value - dtEntrada.Value).TotalMinutes);
+            int totalMin = (int)Math.Round((dtSalida.Value - dtEntrada.Value).TotalMinutes, 0, redondeoMinutos);
             resultado.MinutosTrabajados = Math.Max(0, totalMin - resultado.MinutosComida);
         }
 
