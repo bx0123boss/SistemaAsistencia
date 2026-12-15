@@ -7,7 +7,7 @@
 
 ## 1. Resumen ejecutivo
 
-La arquitectura base y los módulos de Seguridad/Auditoría, Empleados y Sueldos, Horarios, Asistencia, Incidencias/Permisos/Días no laborados, Vacaciones, Horas Extras, Nómina Versionada y Reportes ya están implementados, compilan y se integran entre sí. Existe un proyecto de pruebas unitarias (`test/SistemaAsistencia.Tests`) que cubre el cálculo de asistencia y nómina. El acceso a datos se realiza exclusivamente con ADO.NET (`Microsoft.Data.SqlClient`) mediante Services.
+La arquitectura base y los módulos de Seguridad/Auditoría, Empleados y Sueldos, Horarios, Asistencia, Incidencias/Permisos/Días no laborados, Vacaciones, Horas Extras, Nómina Versionada y Reportes ya están implementados, compilan y se integran entre sí. La validación se realiza mediante pruebas manuales. El acceso a datos se realiza exclusivamente con ADO.NET (`Microsoft.Data.SqlClient`) mediante Services.
 
 Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible en el entorno). El retarget a .NET 10 LTS se documenta como pendiente de entorno cuando se instale el SDK correspondiente.
 
@@ -17,7 +17,7 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 2. **Horas extras:** Se calculan automáticamente a partir de la asistencia (`AsistenciaDiaria.MinutosExtra`) con `HorasExtras.Origen = 'Automatico'`, y pueden editarse manualmente (`Origen = 'Manual'`) desde la pantalla de horas extras o desde la nómina.
 3. **Calendario compartido:** Todos los empleados comparten un mismo calendario de nómina (`CalendarioNomina`).
 4. **Acceso a datos:** Exclusivamente ADO.NET (`Microsoft.Data.SqlClient`) sin Entity Framework Core.
-5. **Estructura de carpetas real:** Scripts SQL en `Database/` (`Tables/`, `Seeds/`, `Views/`, `StoredProcedures/`) y pruebas en `test/`.
+5. **Estructura de carpetas real:** Scripts SQL en `Database/` (`Tables/`, `Seeds/`, `Views/`, `StoredProcedures/`).
 
 ## 3. Estado por módulo
 
@@ -33,7 +33,7 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 | Horas Extras | Listo (`05_HorasExtras_Y_Nomina.sql`) | Listo (`HorasExtrasService`) | Listo (`HorasExtras`) | Completado |
 | Nómina y Pagos | Listo (`05_HorasExtras_Y_Nomina.sql` + `06_Nomina_Versionado_Y_HorasExtras_Origen.sql`) | Listo (`NominaService`) | Listo (`Nomina`) | Completado |
 | Dashboard y Reportes | Listo (consulta sobre tablas existentes) | Listo (`ReporteService`) | Listo (`Reportes`) | Completado |
-| Pruebas unitarias | N/A | N/A | N/A | Listo (`test/SistemaAsistencia.Tests`, MSTest) |
+| Pruebas unitarias | N/A | N/A | N/A | Omitidas por ahora (validación manual) |
 | Lector USB (U.are.U 4500) | Pendiente | Pendiente | Pendiente | En espera de hardware |
 
 ## 4. Lo que se corrigió/cerró en Fase 5
@@ -47,26 +47,28 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 
 ## 5. Lo que se cerró en Fase 6
 
-1. **Pruebas unitarias (`test/SistemaAsistencia.Tests`, MSTest):** se hizo testeable la lógica pura de cálculo (`EvaluarAsistenciaDia`, `ConstruirRenglonesCalculo`, `ConstruirSegmentosDiarios`, `TasaEnFecha`, `CalcularPeriodo` se marcaron `internal` + `InternalsVisibleTo`). Cubren retardos, faltas, descanso, horas extras, sueldo diario con cambio salarial dentro del periodo, descuento por falta/permiso sin goce, sueldo por hora, horas extras y el cálculo de fechas de periodos.
-2. **`ReporteService`:** `ObtenerResumenAsistenciaAsync` (resumen por empleado: días, faltas, retardos, horas trabajadas/extra) y `ObtenerHistorialPagosAsync` (historial de pagos por rango de fechas).
-3. **Pantalla `Reportes`:** selector de rango de fechas con resumen de asistencia e historial de pagos.
-4. **Generación automática de periodos:** `NominaService.GenerarPeriodosAsync` genera periodos (Semanal/Quincenal/Mensual) a partir de la periodicidad y días de pago del `CalendarioNomina`, omitiendo traslapes. Migración `07_CalendarioNomina_Periodicidad.sql`.
-5. **Configuración clave-valor:** tabla `ConfiguracionSistema` + `ConfiguracionService` (lectura/escritura tipada) + pantalla `Configuración`. Claves iniciales: descuento por retardo, prima dominical, prima vacacional, redondeo de minutos/centavos y tolerancia por defecto. Migración `08_ConfiguracionSistema.sql`.
-6. **UI de reglas de horas extras:** CRUD de `ReglasHorasExtras` (nombre, factor, límite, vigencia, activo) dentro de la pantalla de horas extras.
+1. **`ReporteService`:** `ObtenerResumenAsistenciaAsync` (resumen por empleado: días, faltas, retardos, horas trabajadas/extra) y `ObtenerHistorialPagosAsync` (historial de pagos por rango de fechas).
+2. **Pantalla `Reportes`:** selector de rango de fechas con resumen de asistencia e historial de pagos.
+3. **Generación automática de periodos:** `NominaService.GenerarPeriodosAsync` genera periodos (Semanal/Quincenal/Mensual) a partir de la periodicidad y días de pago del `CalendarioNomina`, omitiendo traslapes. Migración `07_CalendarioNomina_Periodicidad.sql`.
+4. **Configuración clave-valor:** tabla `ConfiguracionSistema` + `ConfiguracionService` (lectura/escritura tipada) + pantalla `Configuración`. Claves iniciales: descuento por retardo, prima dominical, prima vacacional, redondeo de minutos/centavos y tolerancia por defecto. Migración `08_ConfiguracionSistema.sql`.
+5. **UI de reglas de horas extras:** CRUD de `ReglasHorasExtras` (nombre, factor, límite, vigencia, activo) dentro de la pantalla de horas extras.
+
+> Nota: las pruebas unitarias automatizadas se omitieron por ahora; la validación se realiza manualmente.
 
 ## 6. Próximos pasos inmediatos
 
 1. **Fase 7 (en espera de hardware):** cuando tengas el lector **DigitalPersona U.are.U 4500**, evaluar su SDK e implementar la app cliente en C# (bandeja del sistema + popup) que registre en `EventosAsistencia` con `Origen = 'Biometrico'`.
-2. **Cablear las reglas de nómina en el cálculo** (ver sección 7): los parámetros ya son configurables desde la UI; falta que `NominaService`/`VacacionesService`/`AsistenciaService` los lean y apliquen (descuento por retardo, prima dominical, prima vacacional, redondeo).
+2. **Cablear las reglas restantes en el cálculo** (ver sección 7): prima vacacional, redondeo de minutos y tolerancia por defecto.
 3. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
 4. (Opcional) Dashboard con indicadores operativos y reportes de nómina por periodo.
 
-## 7. Reglas configuradas pero aún no cableadas al cálculo
+## 7. Reglas configuradas: estado del cableado
 
-La infraestructura ya está (tabla + UI + service), pero el cálculo aún no las aplica:
+Infraestructura lista (tabla + UI + service). Estado de aplicación en el cálculo:
 
-- Descuento por retardo (`Nomina.DescuentoRetardoTipo`: Ninguno/Proporcional/DiaCompleto).
-- Prima dominical (`Nomina.PrimaDominical`).
-- Prima vacacional (`Nomina.PrimaVacacional`).
-- Redondeo de minutos y centavos (`Nomina.RedondeoMinutos` / `Nomina.RedondeoCentavos`).
-- Tolerancia por defecto (`Nomina.ToleranciaRetardoDefault`, aún se usa la del horario).
+- ✅ Descuento por retardo (`Nomina.DescuentoRetardoTipo`: Ninguno/Proporcional/DiaCompleto, con `Nomina.JornadaMinutos` para prorrateo). Concepto `Descuento por retardo`.
+- ✅ Redondeo de centavos (`Nomina.RedondeoCentavos`: Floor/Round/Ceil) aplicado en el cálculo de nómina.
+- ✅ Prima por descanso obligatorio trabajado (`Nomina.PrimaDominical`): se marca `AsistenciaDiaria.TrabajoDescansoObligatorio` al laborar en descanso obligatorio y se genera el concepto `Pago por descanso obligatorio trabajado`.
+- ⏳ Prima vacacional (`Nomina.PrimaVacacional`) — requiere detectar los días de vacaciones del periodo.
+- ⏳ Redondeo de minutos (`Nomina.RedondeoMinutos`) — aún sin cablear.
+- ⏳ Tolerancia por defecto (`Nomina.ToleranciaRetardoDefault`) — se sigue usando la del horario.

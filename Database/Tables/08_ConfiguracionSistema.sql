@@ -27,7 +27,8 @@ FROM (VALUES
     (N'Nomina.PrimaVacacional',        N'0.25',        N'decimal', N'Porcentaje de prima vacacional (0.25 = 25%).'),
     (N'Nomina.RedondeoMinutos',        N'Floor',       N'texto',   N'Redondeo de minutos: Floor / Round / Ceil.'),
     (N'Nomina.RedondeoCentavos',       N'Round',       N'texto',   N'Redondeo de centavos: Floor / Round / Ceil.'),
-    (N'Nomina.ToleranciaRetardoDefault', N'10',        N'entero',  N'Tolerancia de retardo por defecto en minutos (cuando el horario no la define).')
+    (N'Nomina.ToleranciaRetardoDefault', N'10',        N'entero',  N'Tolerancia de retardo por defecto en minutos (cuando el horario no la define).'),
+    (N'Nomina.JornadaMinutos',         N'480',         N'entero',  N'Jornada diaria en minutos usada para prorratear el descuento por retardo (480 = 8 horas).')
 ) AS v(Clave, Valor, Tipo, Descripcion)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.ConfiguracionSistema c WHERE c.Clave = v.Clave);
 GO

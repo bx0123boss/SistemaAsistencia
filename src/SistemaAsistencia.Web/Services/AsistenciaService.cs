@@ -392,6 +392,7 @@ public class AsistenciaService
                     MinutosTrabajados = @MinutosTrabajados,
                     MinutosComida     = @MinutosComida,
                     MinutosExtra      = @MinutosExtra,
+                    TrabajoDescansoObligatorio = @TrabajoDescansoObligatorio,
                     EstadoAsistencia  = @EstadoAsistencia,
                     Observaciones     = @Observaciones,
                     FechaCalculo      = SYSUTCDATETIME()
@@ -401,10 +402,10 @@ public class AsistenciaService
             BEGIN
                 INSERT INTO dbo.AsistenciaDiaria
                     (EmpleadoId, Fecha, HoraEntrada, HoraSalidaComida, HoraEntradaComida, HoraSalida,
-                     MinutosRetardo, MinutosTrabajados, MinutosComida, MinutosExtra, EstadoAsistencia, Observaciones)
+                     MinutosRetardo, MinutosTrabajados, MinutosComida, MinutosExtra, TrabajoDescansoObligatorio, EstadoAsistencia, Observaciones)
                 VALUES
                     (@EmpleadoId, @Fecha, @HoraEntrada, @HoraSalidaComida, @HoraEntradaComida, @HoraSalida,
-                     @MinutosRetardo, @MinutosTrabajados, @MinutosComida, @MinutosExtra, @EstadoAsistencia, @Observaciones);
+                     @MinutosRetardo, @MinutosTrabajados, @MinutosComida, @MinutosExtra, @TrabajoDescansoObligatorio, @EstadoAsistencia, @Observaciones);
             END;";
 
         await using var cmd = new SqlCommand(sqlUpsert, con, tx);
@@ -418,6 +419,7 @@ public class AsistenciaService
         cmd.Parameters.AddWithValue("@MinutosTrabajados", resumen.MinutosTrabajados);
         cmd.Parameters.AddWithValue("@MinutosComida", resumen.MinutosComida);
         cmd.Parameters.AddWithValue("@MinutosExtra", resumen.MinutosExtra);
+        cmd.Parameters.AddWithValue("@TrabajoDescansoObligatorio", resumen.TrabajoDescansoObligatorio);
         cmd.Parameters.AddWithValue("@EstadoAsistencia", resumen.EstadoAsistencia);
         cmd.Parameters.AddWithValue("@Observaciones", (object?)resumen.Observaciones ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync();
@@ -455,6 +457,8 @@ public class AsistenciaService
                 resumen.Observaciones = string.IsNullOrWhiteSpace(resumen.Observaciones)
                     ? $"Laborado en {nombreDia} ({tipoDia})."
                     : $"{resumen.Observaciones} Laborado en {nombreDia}.";
+                if (tipoDia == "DescansoObligatorio")
+                    resumen.TrabajoDescansoObligatorio = true;
                 return;
             }
         }
@@ -613,7 +617,7 @@ public class AsistenciaService
         return lista;
     }
 
-    internal static AsistenciaDiaria EvaluarAsistenciaDia(
+    private static AsistenciaDiaria EvaluarAsistenciaDia(
         DateTime dia,
         HorarioDia? horario,
         List<(DateTime FechaHora, string TipoEvento)> eventos)

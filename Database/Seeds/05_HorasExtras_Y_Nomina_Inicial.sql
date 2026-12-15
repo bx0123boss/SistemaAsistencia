@@ -25,6 +25,7 @@ FROM (VALUES
     (N'Ajuste positivo',                        N'Percepcion', N'Ajuste manual a favor del empleado.'),
     (N'Descuento por falta',                    N'Deduccion',  N'Deducción por falta injustificada.'),
     (N'Descuento por permiso sin goce',         N'Deduccion',  N'Deducción por permiso sin goce de sueldo.'),
+    (N'Descuento por retardo',                  N'Deduccion',  N'Deducción por retardo conforme a la regla configurada.'),
     (N'Ajuste negativo',                        N'Deduccion',  N'Ajuste manual o descuento autorizado.')
 ) AS v(Nombre, TipoConcepto, Descripcion)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.ConceptosNomina c WHERE c.Nombre = v.Nombre);

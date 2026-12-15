@@ -22,14 +22,16 @@ public class NominaService
     private readonly Conexion _conexion;
     private readonly AuditoriaService _auditoria;
     private readonly HorasExtrasService _horasExtras;
+    private readonly ConfiguracionService _configuracion;
 
     private static readonly string[] PeriodicidadesValidas = ["Semanal", "Quincenal", "Mensual"];
 
-    public NominaService(Conexion conexion, AuditoriaService auditoria, HorasExtrasService horasExtras)
+    public NominaService(Conexion conexion, AuditoriaService auditoria, HorasExtrasService horasExtras, ConfiguracionService configuracion)
     {
         _conexion = conexion;
         _auditoria = auditoria;
         _horasExtras = horasExtras;
+        _configuracion = configuracion;
     }
 
     public async Task<List<CalendarioNomina>> ObtenerCalendariosAsync()
@@ -252,6 +254,13 @@ public class NominaService
         var periodoParaHe = await ObtenerPeriodoAsync(periodoId);
         await _horasExtras.CalcularDesdeAsistenciaAsync(periodoParaHe.FechaInicio, periodoParaHe.FechaFin, operadorId);
 
+        // 2. Lee la configuración de nómina (redondeo y descuento por retardo).
+        string redondeoCentavos = await _configuracion.ObtenerTextoAsync("Nomina.RedondeoCentavos") ?? "Round";
+        string descuentoRetardoTipo = await _configuracion.ObtenerTextoAsync("Nomina.DescuentoRetardoTipo") ?? "Ninguno";
+        int jornadaMinutos = await _configuracion.ObtenerEnteroAsync("Nomina.JornadaMinutos", 480);
+        decimal primaDominical = await _configuracion.ObtenerDecimalAsync("Nomina.PrimaDominical", 0.25m);
+        var redondeo = ResolverRedondeo(redondeoCentavos);
+
         await using var con = await _conexion.AbrirConexionAsync();
         await using var tx = (SqlTransaction)await con.BeginTransactionAsync();
 
@@ -274,7 +283,8 @@ public class NominaService
                 var horasExtras = await ObtenerHorasExtrasPeriodoAsync(con, tx, emp.Id, periodo.FechaInicio, periodo.FechaFin);
 
                 var renglones = ConstruirRenglonesCalculo(
-                    tipoSueldo, sueldoBase, periodo, tramos, asistencias, horasExtras, conceptos);
+                    tipoSueldo, sueldoBase, periodo, tramos, asistencias, horasExtras, conceptos,
+                    redondeo, descuentoRetardoTipo, jornadaMinutos, primaDominical);
 
                 decimal perc = renglones.Where(r => r.EsPercepcion).Sum(r => r.ImporteTotal);
                 decimal ded = renglones.Where(r => !r.EsPercepcion).Sum(r => r.ImporteTotal);
@@ -822,20 +832,24 @@ public class NominaService
         }
     }
 
-    internal sealed record ConceptoInfo(int Id, string Nombre, bool EsPercepcion);
-    internal sealed record RenglonCalculo(int ConceptoId, bool EsPercepcion, string Descripcion, decimal Cantidad, decimal ImporteUnitario, decimal ImporteTotal, string? Origen, string? ReferenciaId);
-    internal sealed record AsistenciaRow(long Id, DateTime Fecha, int MinutosTrabajados, int MinutosExtra, string Estado);
-    internal sealed record TramoSueldo(DateTime Inicio, DateTime Fin, decimal Importe, string Tipo);
+    private sealed record ConceptoInfo(int Id, string Nombre, bool EsPercepcion);
+    private sealed record RenglonCalculo(int ConceptoId, bool EsPercepcion, string Descripcion, decimal Cantidad, decimal ImporteUnitario, decimal ImporteTotal, string? Origen, string? ReferenciaId);
+    private sealed record AsistenciaRow(long Id, DateTime Fecha, int MinutosTrabajados, int MinutosExtra, int MinutosRetardo, string Estado, bool TrabajoDescansoObligatorio);
+    private sealed record TramoSueldo(DateTime Inicio, DateTime Fin, decimal Importe, string Tipo);
     private sealed record TotalesNomina(decimal TotalPercepciones, decimal TotalDeducciones, decimal TotalNeto);
 
-    internal static List<RenglonCalculo> ConstruirRenglonesCalculo(
+    private static List<RenglonCalculo> ConstruirRenglonesCalculo(
         string tipoSueldo,
         decimal sueldoBase,
         PeriodoNomina periodo,
         List<TramoSueldo> tramos,
         List<AsistenciaRow> asistencias,
         List<(long Id, DateTime Fecha, int Minutos, decimal Importe)> horasExtras,
-        Dictionary<string, ConceptoInfo> conceptos)
+        Dictionary<string, ConceptoInfo> conceptos,
+        MidpointRounding redondeo = MidpointRounding.AwayFromZero,
+        string descuentoRetardoTipo = "Ninguno",
+        int jornadaMinutos = 480,
+        decimal primaDominical = 0.25m)
     {
         var renglones = new List<RenglonCalculo>();
 
@@ -861,7 +875,7 @@ public class NominaService
             {
                 foreach (var kv in porTarifa.OrderBy(x => x.Key))
                 {
-                    decimal total = Math.Round(kv.Value * kv.Key, 2, MidpointRounding.AwayFromZero);
+                    decimal total = Math.Round(kv.Value * kv.Key, 2, redondeo);
                     renglones.Add(new RenglonCalculo(
                         cOrd.Id, true, $"Horas ordinarias trabajadas ({kv.Value:0.##} hrs)",
                         kv.Value, kv.Key, total, "AsistenciaDiaria", null));
@@ -876,7 +890,7 @@ public class NominaService
                 // para reflejar cambios salariales dentro del periodo.
                 foreach (var segmento in ConstruirSegmentosDiarios(periodo, tramos, sueldoBase))
                 {
-                    decimal total = Math.Round(segmento.Dias * segmento.Importe, 2, MidpointRounding.AwayFromZero);
+                    decimal total = Math.Round(segmento.Dias * segmento.Importe, 2, redondeo);
                     string descripcion = segmento.Dias == 1
                         ? $"Sueldo ordinario del {segmento.Inicio:yyyy-MM-dd} (1 día)"
                         : $"Sueldo ordinario del {segmento.Inicio:yyyy-MM-dd} al {segmento.Fin:yyyy-MM-dd} ({segmento.Dias} días)";
@@ -908,6 +922,21 @@ public class NominaService
                         1m, importeDia, importeDia, "AsistenciaDiaria", p.Id.ToString()));
                 }
             }
+
+            if (descuentoRetardoTipo != "Ninguno" && conceptos.TryGetValue("Descuento por retardo", out var cRetardo))
+            {
+                foreach (var r in asistencias.Where(a => a.MinutosRetardo > 0))
+                {
+                    decimal importeDia = TasaEnFecha(tramos, r.Fecha, sueldoBase);
+                    decimal importe = descuentoRetardoTipo == "DiaCompleto"
+                        ? importeDia
+                        : Math.Round(importeDia * (r.MinutosRetardo / (decimal)Math.Max(1, jornadaMinutos)), 2, redondeo);
+
+                    renglones.Add(new RenglonCalculo(
+                        cRetardo.Id, false, $"Retardo del {r.Fecha:yyyy-MM-dd} ({r.MinutosRetardo} min)",
+                        1m, importe, importe, "AsistenciaDiaria", r.Id.ToString()));
+                }
+            }
         }
 
         var horasExtrasPositivas = horasExtras.Where(h => h.Minutos > 0).ToList();
@@ -915,19 +944,35 @@ public class NominaService
         {
             decimal totalHoras = Math.Round(horasExtrasPositivas.Sum(h => h.Minutos) / 60m, 4, MidpointRounding.AwayFromZero);
             decimal totalImporte = horasExtrasPositivas.Sum(h => h.Importe);
-            decimal unitario = totalHoras > 0 ? Math.Round(totalImporte / totalHoras, 2, MidpointRounding.AwayFromZero) : 0m;
+            decimal unitario = totalHoras > 0 ? Math.Round(totalImporte / totalHoras, 2, redondeo) : 0m;
 
             renglones.Add(new RenglonCalculo(
                 cHe.Id, true, $"Horas extras del periodo ({totalHoras:0.##} hrs)",
                 totalHoras, unitario, totalImporte, "HorasExtras", null));
         }
 
+        // Prima por trabajar en día de descanso obligatorio.
+        if (primaDominical > 0 && conceptos.TryGetValue("Pago por descanso obligatorio trabajado", out var cDescanso))
+        {
+            foreach (var d in asistencias.Where(a => a.TrabajoDescansoObligatorio))
+            {
+                decimal importeBase = tipoSueldo == "PorHora"
+                    ? Math.Round((Math.Max(0, d.MinutosTrabajados) / 60m) * TasaEnFecha(tramos, d.Fecha, sueldoBase), 2, redondeo)
+                    : TasaEnFecha(tramos, d.Fecha, sueldoBase);
+                decimal extra = Math.Round(importeBase * primaDominical, 2, redondeo);
+
+                renglones.Add(new RenglonCalculo(
+                    cDescanso.Id, true, $"Descanso obligatorio trabajado del {d.Fecha:yyyy-MM-dd}",
+                    1m, extra, extra, "AsistenciaDiaria", d.Id.ToString()));
+            }
+        }
+
         return renglones;
     }
 
-    internal sealed record SegmentoDiario(DateTime Inicio, DateTime Fin, int Dias, decimal Importe);
+    private sealed record SegmentoDiario(DateTime Inicio, DateTime Fin, int Dias, decimal Importe);
 
-    internal static List<SegmentoDiario> ConstruirSegmentosDiarios(
+    private static List<SegmentoDiario> ConstruirSegmentosDiarios(
         PeriodoNomina periodo,
         List<TramoSueldo> tramos,
         decimal sueldoBase)
@@ -957,17 +1002,28 @@ public class NominaService
         return segmentos;
     }
 
-    internal static decimal TasaEnFecha(List<TramoSueldo> tramos, DateTime fecha, decimal fallback)
+    private static decimal TasaEnFecha(List<TramoSueldo> tramos, DateTime fecha, decimal fallback)
     {
         var tramo = tramos.LastOrDefault(t => t.Inicio <= fecha.Date && (t.Fin == DateTime.MaxValue.Date || t.Fin >= fecha.Date));
         return tramo?.Importe ?? fallback;
     }
 
     /// <summary>
+    /// Convierte el modo de redondeo configurado (Floor/Round/Ceil) al
+    /// MidpointRounding correspondiente para importes monetarios.
+    /// </summary>
+    private static MidpointRounding ResolverRedondeo(string? modo) => modo?.Trim() switch
+    {
+        "Floor" => MidpointRounding.ToNegativeInfinity,
+        "Ceil" => MidpointRounding.ToPositiveInfinity,
+        _ => MidpointRounding.AwayFromZero
+    };
+
+    /// <summary>
     /// Calcula el periodo (inicio, fin) que contiene a la fecha de referencia según
     /// la periodicidad, y la referencia del periodo siguiente.
     /// </summary>
-    internal static (DateTime Inicio, DateTime Fin, DateTime Siguiente) CalcularPeriodo(string periodicidad, DateTime referencia)
+    private static (DateTime Inicio, DateTime Fin, DateTime Siguiente) CalcularPeriodo(string periodicidad, DateTime referencia)
     {
         DateTime d = referencia.Date;
         switch (periodicidad)
@@ -1155,7 +1211,7 @@ public class NominaService
     {
         var list = new List<AsistenciaRow>();
         const string sql = @"
-            SELECT Id, Fecha, MinutosTrabajados, MinutosExtra, EstadoAsistencia
+            SELECT Id, Fecha, MinutosTrabajados, MinutosExtra, MinutosRetardo, EstadoAsistencia, TrabajoDescansoObligatorio
             FROM dbo.AsistenciaDiaria
             WHERE EmpleadoId = @EmpleadoId AND Fecha BETWEEN @Inicio AND @Fin;";
 
@@ -1167,7 +1223,7 @@ public class NominaService
         while (await reader.ReadAsync())
         {
             list.Add(new AsistenciaRow(
-                reader.GetInt64(0), reader.GetDateTime(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetString(4)));
+                reader.GetInt64(0), reader.GetDateTime(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4), reader.GetString(5), reader.GetBoolean(6)));
         }
         return list;
     }

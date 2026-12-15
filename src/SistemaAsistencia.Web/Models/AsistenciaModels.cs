@@ -63,6 +63,7 @@ public class AsistenciaDiaria
     public int MinutosTrabajados { get; set; }
     public int MinutosComida { get; set; }
     public int MinutosExtra { get; set; }
+    public bool TrabajoDescansoObligatorio { get; set; }
     public string EstadoAsistencia { get; set; } = string.Empty;
     public string? Observaciones { get; set; }
     public DateTime FechaCalculo { get; set; }

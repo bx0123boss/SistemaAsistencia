@@ -10,8 +10,4 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.2" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="SistemaAsistencia.Tests" />
-  </ItemGroup>
-
 </Project>

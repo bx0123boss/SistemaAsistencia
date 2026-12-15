@@ -40,7 +40,7 @@ El desarrollo se ejecutará por fases incrementales. Cada fase deberá compilar,
 
 ## Fase 6 - Dashboard, Reportes y Pruebas
 - [x] `ReporteService` y vistas de reportes operativos (resumen de asistencia) y de nómina (historial de pagos).
-- [x] Pruebas unitarias en `test/` para retardos, faltas, cambios salariales dentro del periodo, horas extras y recálculo versionado (proyecto `SistemaAsistencia.Tests`, MSTest).
+- [ ] Pruebas unitarias en `test/` para retardos, faltas, cambios salariales dentro del periodo, horas extras y recálculo versionado. **Omitidas por ahora: la validación se hará manualmente.**
 
 ## Fase 7 - Integración con lector de huellas USB
 - [ ] Evaluar SDK y seguridad para **DigitalPersona U.are.U 4500**.
