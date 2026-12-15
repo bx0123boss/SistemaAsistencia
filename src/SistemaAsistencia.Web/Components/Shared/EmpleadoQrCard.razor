@@ -1,0 +1,145 @@
+@using System.Security.Claims
+@using SistemaAsistencia.Web.Services
+@inject CredencialQrService CredencialQrService
+@inject EmpleadoService EmpleadoService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<div class="card h-100">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Credencial QR</span>
+        <span class="badge bg-success">QR único</span>
+    </div>
+    <div class="card-body text-center">
+        @if (_cargando)
+        {
+            <div class="text-muted py-4">Generando QR...</div>
+        }
+        else if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <div class="alert alert-warning text-start mb-0">@_error</div>
+        }
+        else if (_dataUrl is not null)
+        {
+            <img src="@_dataUrl" alt="Código QR del empleado" class="qr-image mb-3" />
+            <div class="small text-muted mb-3">
+                Esta credencial contiene un token único del empleado. No la compartas con terceros.
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a class="btn btn-primary" href="@_dataUrl" download="@_nombreArchivo">
+                    <AppIcon Name="download" /> Descargar PNG
+                </a>
+
+                @if (!_confirmarRegeneracion)
+                {
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => _confirmarRegeneracion = true">
+                        <AppIcon Name="refresh" /> Regenerar
+                    </button>
+                }
+            </div>
+
+            @if (_confirmarRegeneracion)
+            {
+                <div class="alert alert-warning text-start mt-3 mb-0">
+                    <div class="fw-semibold mb-1">¿Regenerar la credencial?</div>
+                    <div class="small mb-2">El QR actual dejará de ser válido inmediatamente.</div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-danger btn-sm" @onclick="RegenerarAsync" disabled="@_regenerando">
+                            @(_regenerando ? "Regenerando..." : "Sí, regenerar")
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => _confirmarRegeneracion = false" disabled="@_regenerando">
+                            Cancelar
+                        </button>
+                    </div>
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(_mensaje))
+            {
+                <div class="alert @(_esError ? "alert-danger" : "alert-success") text-start mt-3 mb-0 py-2">
+                    @_mensaje
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public int EmpleadoId { get; set; }
+
+    private int _empleadoIdCargado;
+    private string? _dataUrl;
+    private string _nombreArchivo = "QR_Empleado.png";
+    private string? _error;
+    private string? _mensaje;
+    private bool _esError;
+    private bool _cargando = true;
+    private bool _regenerando;
+    private bool _confirmarRegeneracion;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (EmpleadoId != _empleadoIdCargado)
+        {
+            _empleadoIdCargado = EmpleadoId;
+            await CargarQrAsync();
+        }
+    }
+
+    private async Task CargarQrAsync()
+    {
+        _cargando = true;
+        _error = null;
+        _dataUrl = null;
+
+        if (EmpleadoId <= 0)
+        {
+            _cargando = false;
+            return;
+        }
+
+        try
+        {
+            byte[] png = await CredencialQrService.GenerarPngAsync(EmpleadoId);
+            _dataUrl = $"data:image/png;base64,{Convert.ToBase64String(png)}";
+            _nombreArchivo = $"QR_Empleado_{EmpleadoId}.png";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task RegenerarAsync()
+    {
+        _regenerando = true;
+        _mensaje = null;
+        _esError = false;
+
+        try
+        {
+            var state = await AuthStateProvider.GetAuthenticationStateAsync();
+            string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            int? operadorId = int.TryParse(rawId, out int uid) ? uid : null;
+
+            await EmpleadoService.RegenerarCodigoQrAsync(EmpleadoId, operadorId);
+            _confirmarRegeneracion = false;
+            _mensaje = "QR regenerado correctamente. El código anterior ya no es válido.";
+            _esError = false;
+            await CargarQrAsync();
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+        finally
+        {
+            _regenerando = false;
+        }
+    }
+}

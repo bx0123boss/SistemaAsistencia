@@ -12,6 +12,9 @@ Orden de ejecución para crear la base `SistemaAsistencia` desde cero:
 | 6 | `Tables/06_Nomina_Versionado_Y_HorasExtras_Origen.sql` | Ajuste: origen de horas extras y versionado real. |
 | 7 | `Tables/07_CalendarioNomina_Periodicidad.sql` | Periodicidad y días de pago del calendario de nómina. |
 | 8 | `Tables/08_ConfiguracionSistema.sql` | Configuración clave-valor (reglas de nómina y otros parámetros). |
+| 9 | `Tables/09_AsistenciaDiaria_TrabajoDescansoObligatorio.sql` | Marca de trabajo en descanso obligatorio. |
+| 10 | `Tables/10_Empleados_CodigoQrToken.sql` | Token GUID único para la credencial QR del empleado. |
+| 11 | `Tables/11_EventosAsistencia_Origen_WebcamQR.sql` | Origen `WebcamQR` en eventos de asistencia. |
 
 Semillas:
 
@@ -23,4 +26,5 @@ Semillas:
 | 4 | `Seeds/05_HorasExtras_Y_Nomina_Inicial.sql` | Reglas de horas extras, calendario y conceptos. |
 
 Para bases existentes, ejecutar las migraciones pendientes
-(`Tables/06_...sql` y `Tables/07_...sql`) de forma idempotente.
+(`Tables/06_...sql` a `Tables/11_...sql`) de forma idempotente.
+Las migraciones `10` (token QR) y `11` (origen `WebcamQR`) corresponden a la Fase 7.

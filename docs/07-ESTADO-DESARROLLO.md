@@ -1,15 +1,15 @@
 # 07 - Estado del desarrollo
 
 **Última actualización:** 2026-12-15
-**Fase actual:** Fases 1–6 completadas - Fase 7 en espera de hardware - Fase 8 (rediseño visual) completada
+**Fase actual:** Fases 1–6 y 8 completadas - Fase 7 implementada en QR web + checador WinForms; lector USB modular pendiente de hardware/SDK
 
 ---
 
 ## 1. Resumen ejecutivo
 
-La arquitectura base y los módulos de Seguridad/Auditoría, Empleados y Sueldos, Horarios, Asistencia, Incidencias/Permisos/Días no laborados, Vacaciones, Horas Extras, Nómina Versionada y Reportes ya están implementados, compilan y se integran entre sí. La validación se realiza mediante pruebas manuales. El acceso a datos se realiza exclusivamente con ADO.NET (`Microsoft.Data.SqlClient`) mediante Services.
+La arquitectura base y los módulos de Seguridad/Auditoría, Empleados y Sueldos, Horarios, Asistencia, Incidencias/Permisos/Días no laborados, Vacaciones, Horas Extras, Nómina Versionada, Reportes, Credencial QR y app cliente Checador (webcam QR) ya están implementados, compilan y se integran entre sí. La validación se realiza mediante pruebas manuales. El acceso a datos se realiza exclusivamente con ADO.NET (`Microsoft.Data.SqlClient`) mediante Services.
 
-Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible en el entorno). El retarget a .NET 10 LTS se documenta como pendiente de entorno cuando se instale el SDK correspondiente.
+Nota técnica: el proyecto web compila contra `net9.0` y el cliente WinForms contra `net9.0-windows` (SDK disponible en el entorno). El retarget a .NET 10 LTS se documenta como pendiente de entorno cuando se instale el SDK correspondiente.
 
 ## 2. Decisiones confirmadas
 
@@ -18,6 +18,7 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 3. **Calendario compartido:** Todos los empleados comparten un mismo calendario de nómina (`CalendarioNomina`).
 4. **Acceso a datos:** Exclusivamente ADO.NET (`Microsoft.Data.SqlClient`) sin Entity Framework Core.
 5. **Estructura de carpetas real:** Scripts SQL en `Database/` (`Tables/`, `Seeds/`, `Views/`, `StoredProcedures/`).
+6. **Credencial QR y checador (Fase 7):** El QR se construye con una combinación única de datos del empleado + `CodigoQrToken` GUID almacenado en la base de datos, no solo con Id/NumeroEmpleado. La generación/descarga se implementó en la web; la app WinForms usa WebView2 + ZXing JS para webcam QR y deja el lector USB U.are.U 4500 modular mediante `ILectorBiometrico` (stub pendiente de hardware/SDK). Los eventos se registran con `Origen = 'WebcamQR'` o `'Biometrico'` y `DispositivoId`.
 
 ## 3. Estado por módulo
 
@@ -34,7 +35,8 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 | Nómina y Pagos | Listo (`05_HorasExtras_Y_Nomina.sql` + `06_Nomina_Versionado_Y_HorasExtras_Origen.sql`) | Listo (`NominaService`) | Listo (`Nomina`) | Completado |
 | Dashboard y Reportes | Listo (consulta sobre tablas existentes) | Listo (`DashboardService`, `ReporteService`) | Listo (`Dashboard`, `Reportes`) | Completado |
 | Pruebas unitarias | N/A | N/A | N/A | Omitidas por ahora (validación manual) |
-| Lector USB (U.are.U 4500) | Pendiente | Pendiente | Pendiente | En espera de hardware |
+| Credencial QR del empleado (web) | Listo (`10_Empleados_CodigoQrToken.sql` + `11_EventosAsistencia_Origen_WebcamQR.sql`) | Listo (`EmpleadoService` + `CredencialQrService` + `ChecadorService`) | Listo (`Empleados`, `EmpleadoDetalle`, `EmpleadoQrCard`) | Completado |
+| App Checador WinForms (Webcam QR / lector USB) | Listo (API de checador) | Listo (`ChecadorApiClient` + `ChecadorService`) | Listo (`SistemaAsistencia.Checador` con WebView2) | Webcam QR implementada; lector USB modular pendiente de hardware/SDK |
 
 ## 4. Lo que se corrigió/cerró en Fase 5
 
@@ -57,8 +59,17 @@ Nota técnica: el proyecto compila actualmente contra `net9.0` (SDK disponible e
 
 ## 6. Próximos pasos inmediatos
 
-1. **Fase 7 (en espera de hardware):** cuando tengas el lector **DigitalPersona U.are.U 4500**, evaluar su SDK e implementar la app cliente en C# (bandeja del sistema + popup) que registre en `EventosAsistencia` con `Origen = 'Biometrico'`.
-2. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
+1. **Fase 7 (implementada en QR/webcam):** probar el flujo completo en la PC de checado con una webcam real y credenciales impresas; ajustar `UrlBase` y `ApiKey` en ambos `appsettings.json` si cambia el servidor.
+2. **Lector USB:** cuando se conecte la **DigitalPersona U.are.U 4500**, integrar su SDK y el enrolamiento/correspondencia huella-empleado en `LectorBiometricoUareU`; el resto del flujo ya está desacoplado.
+3. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
+
+### Fase 7 implementada — Credencial QR y app Checador
+
+- **7.1 Web:** token UUID único por empleado (`Empleados.CodigoQrToken`), generación de QR con `QRCoder` combinando datos del empleado + token, descarga PNG y regeneración desde la pantalla de empleados; API `POST /api/checador/registrar` y `GET /api/checador/estado` protegidas con `X-Api-Key`.
+- **7.2 WinForms:** proyecto `SistemaAsistencia.Checador` con selección de método de entrada (`Webcam QR`, `Lector USB` o `Ambos`), tipo de evento, bandeja del sistema, ventana flotante de confirmación visual/sonora y registro de eventos con `Origen = 'WebcamQR'` o `'Biometrico'` y `DispositivoId`. La webcam usa WebView2 + ZXing JS local.
+- El lector **DigitalPersona U.are.U 4500** queda como módulo opcional hasta contar con el hardware/SDK; la parte QR por webcam no depende de ello.
+- **Configuración:** la API key por defecto está en `src/SistemaAsistencia.Web/appsettings.json` y `src/SistemaAsistencia.Checador/appsettings.json`; debe cambiarse y mantenerse sincronizada.
+- **Verificación:** compilación correcta de web y WinForms (0 errores); migraciones 10 y 11 aplicadas y reaplicadas de forma idempotente. La API se probó para `estado` (200), clave inválida (401) y QR con token incorrecto (400, credencial no reconocida) sin insertar datos.
 
 ### Pendientes (mejoras)
 

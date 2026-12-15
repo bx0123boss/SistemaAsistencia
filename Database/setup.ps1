@@ -31,7 +31,9 @@ $tablas = @(
     "06_Nomina_Versionado_Y_HorasExtras_Origen",
     "07_CalendarioNomina_Periodicidad",
     "08_ConfiguracionSistema",
-    "09_AsistenciaDiaria_TrabajoDescansoObligatorio"
+    "09_AsistenciaDiaria_TrabajoDescansoObligatorio",
+    "10_Empleados_CodigoQrToken",
+    "11_EventosAsistencia_Origen_WebcamQR"
 )
 
 $semillas = @(

@@ -41,11 +41,26 @@ El desarrollo se ejecutará por fases incrementales. Cada fase deberá compilar,
 ## Fase 6 - Dashboard, Reportes y Pruebas
 - [x] `ReporteService` y vistas de reportes operativos (resumen de asistencia) y de nómina (historial de pagos).
 - [ ] Pruebas unitarias en `test/` para retardos, faltas, cambios salariales dentro del periodo, horas extras y recálculo versionado. **Omitidas por ahora: la validación se hará manualmente.**
+## Fase 7 - Credencial QR y app cliente Checador (WinForms: QR por Webcam y Lector USB) — implementada (lector USB modular pendiente)
+> Fase dividida en dos entregables: **7.1** generación/descarga de QR único en la web y **7.2** app cliente WinForms. El escaneo QR por webcam quedó implementado; el lector USB DigitalPersona U.are.U 4500 sigue modular y pendiente de hardware/SDK. No se usa Entity Framework Core.
 
-## Fase 7 - Integración con lector de huellas USB
-- [ ] Evaluar SDK y seguridad para **DigitalPersona U.are.U 4500**.
-- [ ] Implementar aplicación cliente ligera en C# que capture el evento biométrico y registre en `EventosAsistencia` con `Origen = 'Biometrico'` y `DispositivoId`.
-- [ ] Validar operación en entorno real.
+### 7.1. Generación y descarga de QR único en `SistemaAsistencia.Web`
+- [x] Migración SQL `Database/Tables/10_Empleados_CodigoQrToken.sql`: agrega `CodigoQrToken UNIQUEIDENTIFIER UNIQUE NOT NULL` a `Empleados`, backfill de existentes con `NEWID()` y default `NEWID()`; `Database/Tables/02_Empleados_Y_Horarios.sql` actualizado para instalaciones nuevas.
+- [x] Migración SQL `Database/Tables/11_EventosAsistencia_Origen_WebcamQR.sql`: amplía `CK_EventosAsistencia_Origen` para `Manual`, `Biometrico` y `WebcamQR`; `Database/Tables/03_Asistencia.sql` actualizado para instalaciones nuevas.
+- [x] `EmpleadoService`: genera automáticamente el token GUID al registrar; conserva el token en ediciones; agrega regeneración auditada que invalida el QR anterior.
+- [x] Generación de imagen QR (`QRCoder`) con payload versionado de datos del empleado + `CodigoQrToken`; no contiene solo Id o NumeroEmpleado.
+- [x] UI en `Pages/Empleados/` (registro y detalle/edición): muestra QR automáticamente, descarga PNG y regenera token.
+- [x] API interna de checador (`X-Api-Key` configurable): valida QR contra `CodigoQrToken` y registra eventos reutilizando `AsistenciaService` con `Origen = 'WebcamQR'` o `'Biometrico'` y `DispositivoId`.
+- [x] Decisión de integración registrada en `docs/decisions/ADR-004-FASE-7-CHECADOR.md`.
+
+### 7.2. App cliente WinForms (`src/SistemaAsistencia.Checador/`)
+- [x] Proyecto WinForms `src/SistemaAsistencia.Checador/` dentro de `SistemaAsistencia.sln` (`net9.0-windows` por SDK disponible; retarget a .NET 10 LTS pendiente de entorno).
+- [x] Configuración local: URL de la API, API key, `DispositivoId`, método de entrada (`Webcam QR`, `Lector USB` o `Ambos`) y tipo de evento (`Entrada`, `SalidaComida`, `EntradaComida`, `Salida`).
+- [x] Modo bandeja del sistema (*System Tray*) y **ventana flotante (`TopMost`)** de confirmación visual y sonora (verde = éxito con nombre, tipo de evento y hora; ámbar = advertencia/duplicado; rojo = QR/huella no reconocido).
+- [x] **Módulo Webcam QR (activo por defecto):** captura y decodificación embebidas con WebView2 + ZXing JS local. El host WinForms recibe el QR por `WebMessageReceived`, lo envía a la API y registra en `EventosAsistencia` con `Origen = 'WebcamQR'` y `DispositivoId`.
+  > Nota: se usó WebView2 + ZXing JS porque el entorno de desarrollo no tenía acceso a NuGet para restaurar OpenCvSharp4/ZXing.Net. La app requiere el runtime de WebView2 en la PC de checado.
+- [x] **Módulo Lector Biométrico USB (opcional / modular):** contrato `ILectorBiometrico` desacoplado y adaptador/stub `LectorBiometricoUareU`; queda listo para integrar el SDK de **DigitalPersona U.are.U 4500**.
+- [ ] Integrar el SDK real y el enrolamiento/correspondencia huella-empleado cuando se conecte el hardware; registrará con `Origen = 'Biometrico'`.
 
 ## Pendientes (mejoras post-Fase 6)
 - [x] Dashboard operativo: indicadores de empleados activos, asistencia/retardos/faltas del día, periodos de nómina y pagos recientes.

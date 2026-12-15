@@ -17,7 +17,7 @@ BEGIN
         FechaRegistro DATETIME2(0)         NOT NULL CONSTRAINT DF_EventosAsistencia_FechaRegistro DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT FK_EventosAsistencia_Empleados  FOREIGN KEY (EmpleadoId) REFERENCES dbo.Empleados(Id),
         CONSTRAINT CK_EventosAsistencia_TipoEvento CHECK (TipoEvento IN (N'Entrada', N'SalidaComida', N'EntradaComida', N'Salida')),
-        CONSTRAINT CK_EventosAsistencia_Origen     CHECK (Origen IN (N'Manual', N'Biometrico'))
+        CONSTRAINT CK_EventosAsistencia_Origen     CHECK (Origen IN (N'Manual', N'Biometrico', N'WebcamQR'))
     );
 
     CREATE INDEX IX_EventosAsistencia_Empleado_FechaHora

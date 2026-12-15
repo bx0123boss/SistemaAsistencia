@@ -63,3 +63,11 @@ Todos los módulos seguirán la arquitectura de `02-ARQUITECTURA.md`: Blazor par
 - **Páginas Blazor:** `Components/Pages/Dashboard/` y `Components/Pages/Reportes/`.
 - **Services:** `ReporteService`.
 - **Tablas:** Consultas sobre vistas y tablas de los módulos anteriores.
+
+### 2.10. Credencial QR y Checador
+- **Responsabilidad:** Generar una credencial QR única por empleado, mostrar/descargar/regenerar el QR desde la web y registrar marcaciones desde una app cliente WinForms mediante webcam QR (activa) o lector de huellas USB DigitalPersona U.are.U 4500 (modular, pendiente de hardware/SDK).
+- **Páginas/componentes Blazor:** `Empleados`, `EmpleadoDetalle`, `Components/Shared/EmpleadoQrCard.razor`.
+- **App cliente:** `src/SistemaAsistencia.Checador/` (WinForms + WebView2/ZXing JS).
+- **Services:** `EmpleadoService` (token), `CredencialQrService` (QR/validación), `ChecadorService` (registro), `AsistenciaService` (reglas de marcación).
+- **API:** `POST /api/checador/registrar`, `GET /api/checador/estado` (clave `X-Api-Key`).
+- **Tablas:** `Empleados.CodigoQrToken`; `EventosAsistencia.Origen` con `WebcamQR` y `Biometrico`.

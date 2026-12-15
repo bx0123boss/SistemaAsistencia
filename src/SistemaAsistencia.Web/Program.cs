@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
+using SistemaAsistencia.Web.Api;
 using SistemaAsistencia.Web.Components;
 using SistemaAsistencia.Web.Data;
 using SistemaAsistencia.Web.Services;
@@ -38,6 +39,8 @@ builder.Services.AddScoped<NominaService>();
 builder.Services.AddScoped<ReporteService>();
 builder.Services.AddScoped<ConfiguracionService>();
 builder.Services.AddScoped<DashboardService>();
+builder.Services.AddScoped<CredencialQrService>();
+builder.Services.AddScoped<ChecadorService>();
 
 var app = builder.Build();
 
@@ -113,6 +116,8 @@ app.MapPost("/auth/logout", async (HttpContext httpContext) =>
     await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     return Results.Redirect("/login");
 });
+
+app.MapChecadorEndpoints();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

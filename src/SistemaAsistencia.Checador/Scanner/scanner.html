@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Escáner QR - SistemaAsistencia</title>
+    <script src="zxingjs.index.min.js"></script>
+    <style>
+        html, body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            background: #0F172A;
+            font-family: 'Segoe UI', sans-serif;
+            overflow: hidden;
+        }
+
+        .wrap {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background: #000;
+        }
+
+        .overlay {
+            position: absolute;
+            inset: auto 0 0 0;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            color: #E2E8F0;
+            background: linear-gradient(transparent, rgba(2, 6, 23, 0.84));
+        }
+
+        .status {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .status.ok { color: #34D399; }
+        .status.error { color: #F87171; }
+        .status.idle { color: #94A3B8; }
+
+        .badge {
+            font-size: 12px;
+            padding: 5px 11px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.10);
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <video id="video" autoplay muted playsinline></video>
+        <div class="overlay">
+            <span id="status" class="status idle">Cámara detenida.</span>
+            <span class="badge">Webcam QR</span>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const statusLabel = document.getElementById('status');
+
+        let codeReader = null;
+        let paused = false;
+        let lastText = '';
+        let lastAt = 0;
+
+        function post(message) {
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage(JSON.stringify(message));
+            }
+        }
+
+        function setStatus(text, kind) {
+            statusLabel.textContent = text;
+            statusLabel.className = 'status ' + (kind || 'idle');
+        }
+
+        async function startScanner() {
+            if (codeReader) {
+                return;
+            }
+
+            try {
+                codeReader = new ZXing.BrowserMultiFormatReader();
+                const constraints = {
+                    video: {
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    }
+                };
+
+                await codeReader.decodeFromConstraints(constraints, video, (result, error) => {
+                    if (result) {
+                        const text = (result.getText ? result.getText() : result.text || '').trim();
+                        if (!text) {
+                            return;
+                        }
+
+                        const now = Date.now();
+                        const sameRecent = text === lastText && (now - lastAt) < 3000;
+
+                        if (!paused && !sameRecent) {
+                            lastText = text;
+                            lastAt = now;
+                            post({ type: 'qr', text: text });
+                        }
+                        return;
+                    }
+
+                    if (error && !(error instanceof ZXing.NotFoundException)) {
+                        // Errores de lectura transitorios se ignoran para no saturar el host.
+                    }
+                });
+
+                setStatus('Cámara activa. Acerca el código QR del empleado.', 'ok');
+            } catch (error) {
+                codeReader = null;
+                const message = error && error.message ? error.message : String(error);
+                setStatus('No se pudo iniciar la cámara: ' + message, 'error');
+                post({ type: 'error', message: message });
+            }
+        }
+
+        function stopScanner() {
+            if (codeReader) {
+                try {
+                    codeReader.reset();
+                } catch (error) {
+                    // Ignorar errores al liberar la cámara.
+                }
+                codeReader = null;
+            }
+            setStatus('Cámara detenida.', 'idle');
+        }
+
+        function setPaused(value) {
+            paused = !!value;
+        }
+
+        window.checadorScanner = {
+            start: startScanner,
+            stop: stopScanner,
+            setPaused: setPaused
+        };
+
+        window.addEventListener('load', function () {
+            post({ type: 'ready' });
+        });
+    </script>
+</body>
+</html>

@@ -105,7 +105,7 @@ public class EmpleadoService
     {
         const string sql = @"
             SELECT Id, NumeroEmpleado, Nombre, ApellidoPaterno, ApellidoMaterno,
-                   Telefono, Correo, FechaIngreso, FechaBaja, Activo, FechaRegistro, FechaModificacion
+                   Telefono, Correo, FechaIngreso, FechaBaja, Activo, FechaRegistro, FechaModificacion, CodigoQrToken
             FROM dbo.Empleados
             WHERE Id = @Id;";
 
@@ -130,7 +130,8 @@ public class EmpleadoService
             FechaBaja = reader.IsDBNull(8) ? null : reader.GetDateTime(8),
             Activo = reader.GetBoolean(9),
             FechaRegistro = reader.GetDateTime(10),
-            FechaModificacion = reader.IsDBNull(11) ? null : reader.GetDateTime(11)
+            FechaModificacion = reader.IsDBNull(11) ? null : reader.GetDateTime(11),
+            CodigoQrToken = reader.GetGuid(12)
         };
     }
 
@@ -157,23 +158,24 @@ public class EmpleadoService
 
             if (dto.Id == 0)
             {
+                Guid codigoQrToken = Guid.NewGuid();
                 const string sqlInsert = @"
                     INSERT INTO dbo.Empleados
-                        (NumeroEmpleado, Nombre, ApellidoPaterno, ApellidoMaterno, Telefono, Correo, FechaIngreso, FechaBaja, Activo)
+                        (NumeroEmpleado, Nombre, ApellidoPaterno, ApellidoMaterno, Telefono, Correo, FechaIngreso, FechaBaja, Activo, CodigoQrToken)
                     OUTPUT INSERTED.Id
                     VALUES
-                        (@NumeroEmpleado, @Nombre, @ApellidoPaterno, @ApellidoMaterno, @Telefono, @Correo, @FechaIngreso, @FechaBaja, @Activo);";
+                        (@NumeroEmpleado, @Nombre, @ApellidoPaterno, @ApellidoMaterno, @Telefono, @Correo, @FechaIngreso, @FechaBaja, @Activo, @CodigoQrToken);";
 
                 int nuevoId;
                 await using (var cmd = new SqlCommand(sqlInsert, con, tx))
                 {
-                    AgregarParametrosEmpleado(cmd, dto, numero);
+                    AgregarParametrosEmpleado(cmd, dto, numero, codigoQrToken);
                     nuevoId = Convert.ToInt32(await cmd.ExecuteScalarAsync());
                 }
 
                 await _auditoria.RegistrarAsync(
                     con, tx, operadorUsuarioId, "Empleados", nuevoId.ToString(), "CREAR",
-                    null, new { numero, dto.Nombre, dto.ApellidoPaterno, dto.FechaIngreso, dto.Activo });
+                    null, new { numero, dto.Nombre, dto.ApellidoPaterno, dto.FechaIngreso, dto.Activo, CredencialQrGenerada = true });
 
                 await tx.CommitAsync();
                 return nuevoId;
@@ -210,6 +212,44 @@ public class EmpleadoService
                 await tx.CommitAsync();
                 return dto.Id;
             }
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<Guid> RegenerarCodigoQrAsync(int empleadoId, int? operadorUsuarioId)
+    {
+        Guid nuevoToken = Guid.NewGuid();
+
+        await using var con = await _conexion.AbrirConexionAsync();
+        await using var tx = (SqlTransaction)await con.BeginTransactionAsync();
+
+        try
+        {
+            const string sql = @"
+                UPDATE dbo.Empleados
+                SET CodigoQrToken = @CodigoQrToken,
+                    FechaModificacion = SYSUTCDATETIME()
+                WHERE Id = @Id;";
+
+            await using (var cmd = new SqlCommand(sql, con, tx))
+            {
+                cmd.Parameters.AddWithValue("@Id", empleadoId);
+                cmd.Parameters.AddWithValue("@CodigoQrToken", nuevoToken);
+                int filas = await cmd.ExecuteNonQueryAsync();
+                if (filas == 0)
+                    throw new InvalidOperationException("El empleado no existe.");
+            }
+
+            await _auditoria.RegistrarAsync(
+                con, tx, operadorUsuarioId, "Empleados", empleadoId.ToString(), "REGENERAR_QR",
+                null, new { EmpleadoId = empleadoId, CredencialQrRegenerada = true });
+
+            await tx.CommitAsync();
+            return nuevoToken;
         }
         catch
         {
@@ -395,7 +435,7 @@ public class EmpleadoService
         }
     }
 
-    private static void AgregarParametrosEmpleado(SqlCommand cmd, EmpleadoGuardarDto dto, string numero)
+    private static void AgregarParametrosEmpleado(SqlCommand cmd, EmpleadoGuardarDto dto, string numero, Guid? codigoQrToken = null)
     {
         cmd.Parameters.AddWithValue("@NumeroEmpleado", numero);
         cmd.Parameters.AddWithValue("@Nombre", dto.Nombre.Trim());
@@ -409,5 +449,8 @@ public class EmpleadoService
         cmd.Parameters.AddWithValue("@FechaIngreso", dto.FechaIngreso.Date);
         cmd.Parameters.AddWithValue("@FechaBaja", (object?)dto.FechaBaja?.Date ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@Activo", dto.Activo);
+
+        if (codigoQrToken.HasValue)
+            cmd.Parameters.AddWithValue("@CodigoQrToken", codigoQrToken.Value);
     }
 }

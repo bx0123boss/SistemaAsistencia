@@ -43,8 +43,11 @@ Campos propuestos:
 - Activo
 - FechaRegistro
 - FechaModificacion
+- CodigoQrToken (UNIQUEIDENTIFIER, único y no nulo; token GUID para la credencial QR)
 
 El número de empleado deberá ser único.
+
+`CodigoQrToken` se genera automáticamente al registrar al empleado y se rellena para empleados existentes mediante migración. El QR no debe contener únicamente el Id o NumeroEmpleado: se construye con una combinación versionada de datos del empleado (`EmpleadoId`, `NumeroEmpleado`) y `CodigoQrToken`. Formato implementado: `SAQR|v1|{EmpleadoId}|{NumeroEmpleado}|{CodigoQrToken:N}`. Al regenerar el token, el QR anterior queda invalidado.
 
 ### 3.2. TiposSueldo
 
@@ -151,7 +154,7 @@ Tipos de evento:
 - EntradaComida.
 - Salida.
 
-El origen permitirá distinguir registros manuales y registros provenientes de dispositivos biométricos.
+El origen distinguirá registros manuales, biométricos y de webcam QR: `Manual`, `Biometrico` y `WebcamQR`. La restricción `CK_EventosAsistencia_Origen` debe permitir los tres valores.
 
 Las marcaciones originales no deberán eliminarse ni modificarse directamente.
 

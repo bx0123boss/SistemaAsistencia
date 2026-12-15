@@ -193,6 +193,15 @@ else
     </div>
 }
 
+@if (_qrEmpleadoId > 0)
+{
+    <div class="row g-4 mt-4">
+        <div class="col-lg-4">
+            <EmpleadoQrCard EmpleadoId="_qrEmpleadoId" />
+        </div>
+    </div>
+}
+
 @code {
     private List<EmpleadoListadoDto> _empleados = new();
     private string? _filtro;
@@ -202,6 +211,7 @@ else
     private EmpleadoGuardarDto _formDto = new();
     private string? _mensaje;
     private bool _esError;
+    private int _qrEmpleadoId;
 
     protected override async Task OnInitializedAsync() => await CargarAsync();
 
@@ -223,6 +233,7 @@ else
         _formDto = new EmpleadoGuardarDto { FechaIngreso = DateTime.Today, Activo = true };
         _mostrarFormulario = true;
         _mensaje = null;
+        _qrEmpleadoId = 0;
     }
 
     private async Task AbrirEditarAsync(int id)
@@ -245,6 +256,7 @@ else
         };
         _mostrarFormulario = true;
         _mensaje = null;
+        _qrEmpleadoId = id;
     }
 
     private async Task GuardarAsync()
@@ -255,7 +267,7 @@ else
             string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             int? operadorId = int.TryParse(rawId, out int uid) ? uid : null;
 
-            await EmpleadoService.GuardarAsync(_formDto, operadorId);
+            _qrEmpleadoId = await EmpleadoService.GuardarAsync(_formDto, operadorId);
             _mensaje = "Empleado guardado correctamente.";
             _esError = false;
             _mostrarFormulario = false;

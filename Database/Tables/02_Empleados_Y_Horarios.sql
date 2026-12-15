@@ -34,7 +34,9 @@ BEGIN
         Activo            BIT               NOT NULL CONSTRAINT DF_Empleados_Activo DEFAULT (1),
         FechaRegistro     DATETIME2(0)      NOT NULL CONSTRAINT DF_Empleados_FechaRegistro DEFAULT (SYSUTCDATETIME()),
         FechaModificacion DATETIME2(0)      NULL,
-        CONSTRAINT UQ_Empleados_NumeroEmpleado UNIQUE (NumeroEmpleado)
+        CodigoQrToken     UNIQUEIDENTIFIER  NOT NULL CONSTRAINT DF_Empleados_CodigoQrToken DEFAULT (NEWID()),
+        CONSTRAINT UQ_Empleados_NumeroEmpleado UNIQUE (NumeroEmpleado),
+        CONSTRAINT UQ_Empleados_CodigoQrToken UNIQUE (CodigoQrToken)
     );
 END;
 GO

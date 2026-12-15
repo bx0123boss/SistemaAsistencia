@@ -22,6 +22,7 @@ public class Empleado
     public bool Activo { get; set; } = true;
     public DateTime FechaRegistro { get; set; }
     public DateTime? FechaModificacion { get; set; }
+    public Guid CodigoQrToken { get; set; }
 
     public string NombreCompleto =>
         string.Join(" ", new[] { Nombre, ApellidoPaterno, ApellidoMaterno }
