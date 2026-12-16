@@ -1,0 +1,97 @@
+@page "/vincular-dispositivo/{Token}"
+@layout MobileLayout
+@rendermode InteractiveServer
+@using System.Text.Json
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Services
+@inject DispositivoEmpleadoService DispositivoEmpleadoService
+@inject IJSRuntime JS
+
+<PageTitle>Vincular dispositivo - Sistema de Asistencia</PageTitle>
+
+<div class="mobile-card">
+    @if (_vinculado)
+    {
+        <div class="mobile-result success">
+            <div class="mobile-result-icon">✓</div>
+            <h1>Teléfono vinculado</h1>
+            <p>Este dispositivo ya puede usarse para registrar tus marcaciones desde la vista móvil.</p>
+            <a class="btn btn-primary w-100" href="/checar-movil">Ir a checar</a>
+        </div>
+    }
+    else
+    {
+        <h1>Vincular dispositivo</h1>
+        <p class="mobile-muted">
+            Este enlace es de un solo uso y tiene una vigencia de 15 minutos.
+            Al continuar se generará una llave segura de 256 bits en este navegador.
+        </p>
+
+        @if (!string.IsNullOrWhiteSpace(_mensaje))
+        {
+            <div class="alert @(_esError ? "alert-danger" : "alert-success") py-2">@_mensaje</div>
+        }
+
+        <button type="button" class="btn btn-primary w-100" @onclick="VincularAsync" disabled="@_procesando">
+            @(_procesando ? "Vinculando..." : "Vincular este teléfono")
+        </button>
+
+        <div class="small mobile-muted mt-3">
+            Si este teléfono ya estaba vinculado, se reemplazará la llave anterior al confirmar.
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Token { get; set; } = string.Empty;
+
+    private bool _procesando;
+    private bool _vinculado;
+    private string? _mensaje;
+    private bool _esError;
+
+    private async Task VincularAsync()
+    {
+        _procesando = true;
+        _mensaje = null;
+        _esError = false;
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(Token))
+                throw new InvalidOperationException("El enlace de activación no es válido.");
+
+            string json = await JS.InvokeAsync<string>("movilDispositivo.generarYGuardarLlave");
+            var datos = JsonSerializer.Deserialize<LlaveGenerada>(
+                json,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+            if (datos is null || string.IsNullOrWhiteSpace(datos.Hash))
+                throw new InvalidOperationException("No se pudo generar la llave del dispositivo.");
+
+            await DispositivoEmpleadoService.VincularDispositivoAsync(new DispositivoVincularDto
+            {
+                Token = Token,
+                LlaveHash = datos.Hash,
+                NombreDispositivo = datos.Nombre
+            });
+
+            _vinculado = true;
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+        finally
+        {
+            _procesando = false;
+        }
+    }
+
+    public sealed class LlaveGenerada
+    {
+        public string Hash { get; set; } = string.Empty;
+        public string? Nombre { get; set; }
+    }
+}

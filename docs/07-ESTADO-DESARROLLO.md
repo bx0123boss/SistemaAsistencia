@@ -1,7 +1,7 @@
 # 07 - Estado del desarrollo
 
 **Última actualización:** 2026-12-15
-**Fase actual:** Fases 1–6 y 8 completadas - Fase 7 implementada en QR web + checador WinForms; lector USB modular pendiente de hardware/SDK
+**Fase actual:** Fases 1–6 y 8 completadas - Fase 7.1/7.2/7.3 implementadas; lector USB modular pendiente de hardware/SDK
 
 ---
 
@@ -19,6 +19,7 @@ Nota técnica: el proyecto web compila contra `net9.0` y el cliente WinForms con
 4. **Acceso a datos:** Exclusivamente ADO.NET (`Microsoft.Data.SqlClient`) sin Entity Framework Core.
 5. **Estructura de carpetas real:** Scripts SQL en `Database/` (`Tables/`, `Seeds/`, `Views/`, `StoredProcedures/`).
 6. **Credencial QR y checador (Fase 7):** El QR se construye con una combinación única de datos del empleado + `CodigoQrToken` GUID almacenado en la base de datos, no solo con Id/NumeroEmpleado. La generación/descarga se implementó en la web; la app WinForms usa WebView2 + ZXing JS para webcam QR y deja el lector USB U.are.U 4500 modular mediante `ILectorBiometrico` (stub pendiente de hardware/SDK). Los eventos se registran con `Origen = 'WebcamQR'` o `'Biometrico'` y `DispositivoId`.
+7. **Checado móvil y QR dinámico (Fase 7.3):** Cada empleado vincula una llave de 256 bits generada en el navegador; el servidor solo almacena su SHA-256 en `DispositivosEmpleado` y mantiene un solo dispositivo activo por empleado. La activación usa un token de un solo uso con vigencia de 15 minutos. El QR de recepción es HMAC-SHA256 sobre ventanas TOTP de 30 segundos (actual y anterior). La vista móvil escanea con ZXing JS local vía JS Interop y registra vía `ChecadorMovilService`/`AsistenciaService` con `Origen = 'CelularQR'`; el hub SignalR notifica a WinForms. Las vistas móviles requieren HTTPS para cámara y `crypto.subtle`.
 
 ## 3. Estado por módulo
 
@@ -37,6 +38,7 @@ Nota técnica: el proyecto web compila contra `net9.0` y el cliente WinForms con
 | Pruebas unitarias | N/A | N/A | N/A | Omitidas por ahora (validación manual) |
 | Credencial QR del empleado (web) | Listo (`10_Empleados_CodigoQrToken.sql` + `11_EventosAsistencia_Origen_WebcamQR.sql`) | Listo (`EmpleadoService` + `CredencialQrService` + `ChecadorService`) | Listo (`Empleados`, `EmpleadoDetalle`, `EmpleadoQrCard`) | Completado |
 | App Checador WinForms (Webcam QR / lector USB) | Listo (API de checador) | Listo (`ChecadorApiClient` + `ChecadorService`) | Listo (`SistemaAsistencia.Checador` con WebView2) | Webcam QR implementada; lector USB modular pendiente de hardware/SDK |
+| Checado móvil y QR dinámico (Fase 7.3) | Listo (`12_DispositivosEmpleado.sql` + `13_EventosAsistencia_Origen_CelularQR.sql`) | Listo (`DispositivoEmpleadoService`, `QrDinamicoService`, `ChecadorMovilService`, `ChecadorHub`) | Listo (`DispositivoMovilCard`, `/vincular-dispositivo`, `/checar-movil`, `/recepcion-qr`, pestaña WinForms) | Completado; prueba física de cámara/teléfono pendiente |
 
 ## 4. Lo que se corrigió/cerró en Fase 5
 
@@ -59,9 +61,10 @@ Nota técnica: el proyecto web compila contra `net9.0` y el cliente WinForms con
 
 ## 6. Próximos pasos inmediatos
 
-1. **Fase 7 (implementada en QR/webcam):** probar el flujo completo en la PC de checado con una webcam real y credenciales impresas; ajustar `UrlBase` y `ApiKey` en ambos `appsettings.json` si cambia el servidor.
-2. **Lector USB:** cuando se conecte la **DigitalPersona U.are.U 4500**, integrar su SDK y el enrolamiento/correspondencia huella-empleado en `LectorBiometricoUareU`; el resto del flujo ya está desacoplado.
-3. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
+1. **Fase 7.3 (implementada):** en la red local abrir `http://192.168.1.81:5279` (HTTP directo); para el móvil usar `https://192.168.1.81:7064/checar-movil` con un certificado confiable. Vincular un empleado, escanear el QR dinámico y validar la notificación SignalR en WinForms. Ajustar la IP si cambia la red.
+2. **Fase 7 (QR/webcam):** probar el flujo completo en la PC de checado con una webcam real y credenciales impresas; ajustar `UrlBase` y `ApiKey` en ambos `appsettings.json` si cambia el servidor.
+3. **Lector USB:** cuando se conecte la **DigitalPersona U.are.U 4500**, integrar su SDK y el enrolamiento/correspondencia huella-empleado en `LectorBiometricoUareU`; el resto del flujo ya está desacoplado.
+4. Aplicar el retarget a .NET 10 LTS cuando se instale el SDK correspondiente.
 
 ### Fase 7 implementada — Credencial QR y app Checador
 
@@ -70,6 +73,17 @@ Nota técnica: el proyecto web compila contra `net9.0` y el cliente WinForms con
 - El lector **DigitalPersona U.are.U 4500** queda como módulo opcional hasta contar con el hardware/SDK; la parte QR por webcam no depende de ello.
 - **Configuración:** la API key por defecto está en `src/SistemaAsistencia.Web/appsettings.json` y `src/SistemaAsistencia.Checador/appsettings.json`; debe cambiarse y mantenerse sincronizada.
 - **Verificación:** compilación correcta de web y WinForms (0 errores); migraciones 10 y 11 aplicadas y reaplicadas de forma idempotente. La API se probó para `estado` (200), clave inválida (401) y QR con token incorrecto (400, credencial no reconocida) sin insertar datos.
+
+### Fase 7.3 implementada — Checado móvil y QR dinámico
+
+- **Dispositivo móvil:** tabla `DispositivosEmpleado` con una llave activa por empleado, `LlaveHash` SHA-256 único, token de activación de un solo uso (15 minutos) y revocación desde `Pages/Empleados/`.
+- **Vinculación:** vista pública `/vincular-dispositivo/{token}`; el navegador genera 256 bits con `crypto.getRandomValues`, guarda la llave en `localStorage` y envía el SHA-256 al servidor.
+- **QR dinámico:** `QrDinamicoService` con HMAC-SHA256 y ventanas TOTP de 30 segundos; se muestra en `/recepcion-qr` y en una pestaña de WinForms.
+- **Checado móvil:** vista `/checar-movil` con manifest PWA, lectura de cámara por JS Interop con ZXing JS local, selección de evento y registro vía `ChecadorMovilService`/`AsistenciaService` con `Origen = 'CelularQR'`. El escáner selecciona por defecto la cámara trasera principal, permite cambiar de cámara y aplica zoom nativo con gesto de pinza (mostrando el nivel de zoom en pantalla).
+- **Tiempo real:** Hub SignalR `/hubs/checador` para que WinForms muestre la ventana flotante `TopMost` con nombre, evento y hora.
+- **Red local:** `launchSettings.json` configura los puertos `http://0.0.0.0:5279` y `https://0.0.0.0:7064`. Se eliminó la sección `Kestrel` duplicada de `appsettings.json` para evitar el warning de direcciones sobrescritas, y se desactivó el logger de Windows EventLog (`Logging:EventLog:LogLevel:Default=None`) para que un warning de arranque no tumbe la app por falta de permisos. Se permite HTTP directo en la LAN y HTTPS queda disponible para las vistas móviles. `Checador:UrlPublica` apunta a `https://192.168.1.81:7064`. Las reglas de firewall TCP 5279/7064 (Private/Domain) quedaron creadas y verificadas mediante `scripts/abrir-puertos-lan.ps1`.
+- **Configuración:** `Checador:QrDinamicoSecret`, `Checador:ApiKey` y `Checador:UrlPublica` en `appsettings.json`; acceso a vistas móviles mediante HTTPS.
+- **Verificación:** compilación de la solución completa (web y WinForms) con 0 errores; migraciones 12 y 13 aplicadas, reaplicadas y comprobadas; API de QR dinámico y vistas móviles responden 200; la firma HMAC del token se verificó; el host respondió por HTTP directo tanto en localhost como por la IP LAN; Kestrel quedó escuchando en HTTP 5279 y HTTPS 7064; `/recepcion-qr` redirige a login sin sesión y el hub responde al negotiate. La conexión TLS desde un teléfono con certificado confiable y la prueba física de cámara quedan pendientes.
 
 ### Pendientes (mejoras)
 

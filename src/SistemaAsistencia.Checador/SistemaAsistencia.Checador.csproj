@@ -13,6 +13,10 @@
   <!-- SDK de WebView2 tomado localmente (el entorno no tiene acceso a NuGet).
        El runtime de WebView2 se instala en el equipo destino. -->
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.7" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Reference Include="Microsoft.Web.WebView2.Core">
       <HintPath>lib\webview2\Microsoft.Web.WebView2.Core.dll</HintPath>
     </Reference>

@@ -1,0 +1,118 @@
+@page "/recepcion-qr"
+@attribute [Authorize(Roles = "Administrador,Recursos Humanos,Supervisor")]
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Services
+@inject QrDinamicoService QrDinamicoService
+
+<PageTitle>QR de recepción - Sistema de Asistencia</PageTitle>
+
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Recepción</div>
+        <h1 class="page-title">QR dinámico de recepción</h1>
+        <p class="page-subtitle">
+            El código cambia cada 30 segundos. Los empleados lo escanean desde su vista móvil para registrar su marcación.
+        </p>
+    </div>
+</div>
+
+<div class="card qr-reception-card">
+    <div class="card-body text-center">
+        @if (!string.IsNullOrWhiteSpace(_mensaje))
+        {
+            <div class="alert alert-warning text-start">@_mensaje</div>
+        }
+        else if (_qr is null)
+        {
+            <div class="text-muted">Generando QR...</div>
+        }
+        else
+        {
+            <img src="@($"data:image/png;base64,{_qr.PngBase64}")" alt="QR dinámico de recepción" class="qr-reception-image" />
+            <div class="qr-reception-countdown">
+                Se renueva en <strong>@_segundosRestantes</strong> s
+            </div>
+            <div class="small text-muted">
+                El código acepta la ventana actual y la anterior para tolerar retrasos de red.
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private QrDinamicoDto? _qr;
+    private int _segundosRestantes;
+    private string? _mensaje;
+    private CancellationTokenSource? _cts;
+
+    protected override void OnInitialized()
+    {
+        Generar();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        _cts = new CancellationTokenSource();
+        _ = ActualizarLoopAsync(_cts.Token);
+        await Task.CompletedTask;
+    }
+
+    private void Generar()
+    {
+        try
+        {
+            _qr = QrDinamicoService.GenerarQr();
+            _segundosRestantes = _qr.SegundosRestantes;
+            _mensaje = null;
+        }
+        catch (Exception ex)
+        {
+            _qr = null;
+            _mensaje = ex.Message;
+        }
+    }
+
+    private async Task ActualizarLoopAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(() =>
+                {
+                    if (_qr is null)
+                        return;
+
+                    int restantes = (int)Math.Ceiling((_qr.ExpiraEn - DateTime.UtcNow).TotalSeconds);
+                    if (restantes <= 0)
+                    {
+                        Generar();
+                    }
+                    else
+                    {
+                        _segundosRestantes = Math.Max(0, restantes);
+                    }
+
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Navegación fuera de la vista.
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

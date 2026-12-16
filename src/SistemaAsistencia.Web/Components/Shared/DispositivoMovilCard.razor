@@ -1,0 +1,211 @@
+@using System.Security.Claims
+@using Microsoft.Extensions.Configuration
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Services
+@inject DispositivoEmpleadoService DispositivoEmpleadoService
+@inject QrCodeImageService QrCodeImageService
+@inject NavigationManager NavigationManager
+@inject IConfiguration Configuration
+@inject AuthenticationStateProvider AuthStateProvider
+
+<div class="card h-100">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Dispositivo Móvil</span>
+        @if (_dispositivo is not null)
+        {
+            <span class="badge bg-success">Vinculado</span>
+        }
+        else
+        {
+            <span class="badge bg-secondary">Sin vincular</span>
+        }
+    </div>
+    <div class="card-body">
+        @if (_cargando)
+        {
+            <div class="text-muted">Cargando dispositivo...</div>
+        }
+        else
+        {
+            @if (_dispositivo is not null)
+            {
+                <div class="mb-3">
+                    <div class="fw-semibold">@(_dispositivo.NombreDispositivo ?? "Dispositivo móvil")</div>
+                    <div class="small text-muted">
+                        Vinculado: @(_dispositivo.FechaVinculacion?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Sin fecha")
+                    </div>
+                </div>
+
+                @if (!_confirmarRevocacion)
+                {
+                    <button type="button" class="btn btn-outline-danger btn-sm mb-3" @onclick="() => _confirmarRevocacion = true">
+                        <AppIcon Name="warning" /> Revocar dispositivo
+                    </button>
+                }
+                else
+                {
+                    <div class="alert alert-warning text-start">
+                        <div class="fw-semibold mb-1">¿Revocar el dispositivo actual?</div>
+                        <div class="small mb-2">El teléfono dejará de poder registrar marcaciones hasta que se vincule de nuevo.</div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-danger btn-sm" @onclick="RevocarAsync" disabled="@_revocando">
+                                @(_revocando ? "Revocando..." : "Sí, revocar")
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => _confirmarRevocacion = false" disabled="@_revocando">
+                                Cancelar
+                            </button>
+                        </div>
+                    </div>
+                }
+            }
+
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="btn btn-primary" @onclick="GenerarEnlaceAsync" disabled="@_generando">
+                    <AppIcon Name="refresh" /> @(_generando ? "Generando..." : "Generar enlace de activación")
+                </button>
+            </div>
+
+            <div class="small text-muted mb-3">
+                El enlace vence en 15 minutos y es de un solo uso. Al vincular un teléfono nuevo, el dispositivo anterior se desactiva.
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_qrDataUrl))
+            {
+                <div class="text-center">
+                    <img src="@_qrDataUrl" alt="QR de activación del dispositivo móvil" class="qr-image mb-2" />
+                    <div class="small text-muted mb-2">
+                        Válido hasta: @_expiraEn.ToLocalTime().ToString("HH:mm")
+                    </div>
+                    <input class="form-control form-control-sm" readonly value="@_url" aria-label="Enlace de activación" />
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(_mensaje))
+            {
+                <div class="alert @(_esError ? "alert-danger" : "alert-success") mt-3 mb-0 py-2">@_mensaje</div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public int EmpleadoId { get; set; }
+
+    private int _empleadoIdCargado;
+    private DispositivoEmpleadoDto? _dispositivo;
+    private bool _cargando = true;
+    private bool _generando;
+    private bool _revocando;
+    private bool _confirmarRevocacion;
+    private string? _mensaje;
+    private bool _esError;
+    private string? _url;
+    private string? _qrDataUrl;
+    private DateTime _expiraEn;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (EmpleadoId != _empleadoIdCargado)
+        {
+            _empleadoIdCargado = EmpleadoId;
+            await CargarAsync();
+        }
+    }
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _confirmarRevocacion = false;
+
+        if (EmpleadoId <= 0)
+        {
+            _dispositivo = null;
+            _cargando = false;
+            return;
+        }
+
+        try
+        {
+            _dispositivo = await DispositivoEmpleadoService.ObtenerDispositivoActivoAsync(EmpleadoId);
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task GenerarEnlaceAsync()
+    {
+        _generando = true;
+        _mensaje = null;
+        _esError = false;
+        _qrDataUrl = null;
+        _url = null;
+
+        try
+        {
+            int? operadorId = await ObtenerOperadorIdAsync();
+            var tokenDto = await DispositivoEmpleadoService.CrearTokenActivacionAsync(EmpleadoId, operadorId);
+
+            string baseUrl = Configuration["Checador:UrlPublica"] ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(baseUrl))
+                baseUrl = NavigationManager.BaseUri;
+
+            string url = $"{baseUrl.TrimEnd('/')}/vincular-dispositivo/{Uri.EscapeDataString(tokenDto.Token)}";
+            byte[] png = QrCodeImageService.GenerarPng(url);
+
+            _url = url;
+            _expiraEn = tokenDto.ExpiraEn;
+            _qrDataUrl = $"data:image/png;base64,{Convert.ToBase64String(png)}";
+            _mensaje = "Enlace generado correctamente. Compártelo con el empleado o muestra el QR.";
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+        finally
+        {
+            _generando = false;
+        }
+    }
+
+    private async Task RevocarAsync()
+    {
+        _revocando = true;
+        _mensaje = null;
+        _esError = false;
+
+        try
+        {
+            int? operadorId = await ObtenerOperadorIdAsync();
+            await DispositivoEmpleadoService.RevocarDispositivoAsync(EmpleadoId, operadorId);
+            _dispositivo = null;
+            _confirmarRevocacion = false;
+            _qrDataUrl = null;
+            _url = null;
+            _mensaje = "Dispositivo revocado correctamente.";
+        }
+        catch (Exception ex)
+        {
+            _mensaje = ex.Message;
+            _esError = true;
+        }
+        finally
+        {
+            _revocando = false;
+        }
+    }
+
+    private async Task<int?> ObtenerOperadorIdAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        string? rawId = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(rawId, out int uid) ? uid : null;
+    }
+}

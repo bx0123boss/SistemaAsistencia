@@ -68,6 +68,47 @@ public class ChecadorApiClient
         return await LeerRespuestaAsync(response, cancellationToken);
     }
 
+    public async Task<QrDinamicoDto> ObtenerQrDinamicoAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/checador/qr-dinamico");
+        AgregarApiKey(request);
+
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            string texto = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (!string.IsNullOrWhiteSpace(texto))
+            {
+                try
+                {
+                    var error = JsonSerializer.Deserialize<ChecadorRespuesta>(
+                        texto,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                    if (!string.IsNullOrWhiteSpace(error?.Mensaje))
+                        throw new InvalidOperationException(error.Mensaje);
+                }
+                catch (JsonException)
+                {
+                    // Se usa el texto plano más abajo.
+                }
+            }
+
+            throw new InvalidOperationException(
+                string.IsNullOrWhiteSpace(texto)
+                    ? response.ReasonPhrase ?? "No se pudo obtener el QR dinámico."
+                    : texto);
+        }
+
+        var dto = await response.Content.ReadFromJsonAsync<QrDinamicoDto>(cancellationToken: cancellationToken);
+        if (dto is null || string.IsNullOrWhiteSpace(dto.PngBase64))
+            throw new InvalidOperationException("El servidor no devolvió una imagen QR válida.");
+
+        return dto;
+    }
+
     private void AgregarApiKey(HttpRequestMessage request)
     {
         if (!string.IsNullOrWhiteSpace(_apiKey))

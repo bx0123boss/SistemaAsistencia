@@ -4,7 +4,7 @@ namespace SistemaAsistencia.Checador.Configuracion;
 
 public class ChecadorSettings
 {
-    public string UrlBase { get; set; } = "http://localhost:5279";
+    public string UrlBase { get; set; } = "https://localhost:7064";
     public string ApiKey { get; set; } = "CAMBIAR-ESTA-CLAVE-CHECADOR-2026";
     public string DispositivoId { get; set; } = "Checador-PC";
     public string ModoEntrada { get; set; } = "WebcamQR";

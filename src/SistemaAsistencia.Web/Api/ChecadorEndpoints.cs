@@ -23,6 +23,24 @@ public static class ChecadorEndpoints
             });
         });
 
+        group.MapGet("/qr-dinamico", (
+            HttpContext httpContext,
+            IConfiguration configuracion,
+            QrDinamicoService qrDinamicoService) =>
+        {
+            if (!ApiKeyValida(httpContext, configuracion))
+                return Results.Json(Error("API key inválida o checador sin configurar."), statusCode: StatusCodes.Status401Unauthorized);
+
+            try
+            {
+                return Results.Ok(qrDinamicoService.GenerarQr());
+            }
+            catch (Exception ex)
+            {
+                return Results.Json(Error(ex.Message), statusCode: StatusCodes.Status500InternalServerError);
+            }
+        });
+
         group.MapPost("/registrar", async (
             HttpContext httpContext,
             IConfiguration configuracion,

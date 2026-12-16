@@ -33,7 +33,9 @@ $tablas = @(
     "08_ConfiguracionSistema",
     "09_AsistenciaDiaria_TrabajoDescansoObligatorio",
     "10_Empleados_CodigoQrToken",
-    "11_EventosAsistencia_Origen_WebcamQR"
+    "11_EventosAsistencia_Origen_WebcamQR",
+    "12_DispositivosEmpleado",
+    "13_EventosAsistencia_Origen_CelularQR"
 )
 
 $semillas = @(

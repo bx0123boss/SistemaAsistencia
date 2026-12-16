@@ -4,6 +4,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using SistemaAsistencia.Checador.Configuracion;
+using SistemaAsistencia.Checador.Models;
 using SistemaAsistencia.Checador.Services;
 
 namespace SistemaAsistencia.Checador.Forms;
@@ -20,6 +21,7 @@ public class MainForm : Form
     private readonly ChecadorSettings _settings;
     private readonly ChecadorApiClient _apiClient;
     private readonly ILectorBiometrico _lectorBiometrico;
+    private readonly ChecadorRealtimeClient _realtimeClient;
 
     private readonly ComboBox _cmbMetodo;
     private readonly ComboBox _cmbEvento;
@@ -31,6 +33,13 @@ public class MainForm : Form
     private readonly Label _lblModoAlternativo;
     private readonly WebView2 _webView;
     private readonly NotifyIcon _notifyIcon;
+    private readonly TabControl _tabs;
+    private readonly TabPage _tabCamara;
+    private readonly TabPage _tabQrDinamico;
+    private readonly PictureBox _picQrDinamico;
+    private readonly Label _lblQrDinamicoEstado;
+    private readonly Button _btnActualizarQrDinamico;
+    private readonly System.Windows.Forms.Timer _timerQrDinamico;
 
     private ConfirmacionForm? _confirmacion;
     private bool _webViewInicializado;
@@ -40,15 +49,22 @@ public class MainForm : Form
     private bool _actualizandoUi;
     private bool _salirSolicitado;
     private bool _avisoBandejaMostrado;
+    private bool _actualizandoQrDinamico;
     private string _ultimoCodigo = string.Empty;
     private DateTime _ultimoCodigoAt = DateTime.MinValue;
 
-    public MainForm(ChecadorSettings settings, ChecadorApiClient apiClient, ILectorBiometrico lectorBiometrico)
+    public MainForm(
+        ChecadorSettings settings,
+        ChecadorApiClient apiClient,
+        ILectorBiometrico lectorBiometrico,
+        ChecadorRealtimeClient realtimeClient)
     {
         _settings = settings;
         _apiClient = apiClient;
         _lectorBiometrico = lectorBiometrico;
+        _realtimeClient = realtimeClient;
         _lectorBiometrico.HuellaCapturada += LectorBiometrico_HuellaCapturada;
+        _realtimeClient.MarcacionRegistrada += RealtimeClient_MarcacionRegistrada;
 
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
@@ -197,8 +213,116 @@ public class MainForm : Form
             BackColor = Color.White,
             Visible = false
         };
-        hostPanel.Controls.Add(_webView);
-        hostPanel.Controls.Add(_lblModoAlternativo);
+
+        _tabCamara = new TabPage("Cámara QR")
+        {
+            BackColor = Color.White,
+            Padding = new Padding(8)
+        };
+        _tabCamara.Controls.Add(_webView);
+        _tabCamara.Controls.Add(_lblModoAlternativo);
+
+        _tabQrDinamico = new TabPage("QR Dinámico Recepción")
+        {
+            BackColor = Color.White,
+            Padding = new Padding(16)
+        };
+
+        var qrLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 4
+        };
+        qrLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        qrLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        qrLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        qrLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var lblTituloQr = new Label
+        {
+            Text = "QR de recepción",
+            Font = new Font("Segoe UI", 13f, FontStyle.Bold),
+            ForeColor = ColorTexto,
+            AutoSize = true,
+            Dock = DockStyle.Fill
+        };
+
+        var lblIndicacionQr = new Label
+        {
+            Text = "Muestra este código en recepción. Se renueva cada 30 segundos; los empleados lo escanean desde /checar-movil.",
+            ForeColor = ColorMuted,
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 4, 0, 10)
+        };
+
+        var qrImagenPanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.White
+        };
+        _picQrDinamico = new PictureBox
+        {
+            Dock = DockStyle.Fill,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BackColor = Color.White
+        };
+        qrImagenPanel.Controls.Add(_picQrDinamico);
+
+        var qrFooter = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            WrapContents = true,
+            FlowDirection = FlowDirection.LeftToRight,
+            Margin = new Padding(0, 10, 0, 0)
+        };
+        _lblQrDinamicoEstado = new Label
+        {
+            Text = "QR: cargando...",
+            AutoSize = true,
+            ForeColor = ColorMuted,
+            Margin = new Padding(0, 6, 18, 0)
+        };
+        _btnActualizarQrDinamico = new Button
+        {
+            Text = "Actualizar QR",
+            AutoSize = false,
+            Size = new Size(130, 30),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.White,
+            ForeColor = ColorTexto
+        };
+        _btnActualizarQrDinamico.FlatAppearance.BorderColor = Color.FromArgb(226, 232, 240);
+        _btnActualizarQrDinamico.Click += async (_, _) => await ActualizarQrDinamicoAsync();
+
+        qrFooter.Controls.Add(_lblQrDinamicoEstado);
+        qrFooter.Controls.Add(_btnActualizarQrDinamico);
+
+        qrLayout.Controls.Add(lblTituloQr, 0, 0);
+        qrLayout.Controls.Add(lblIndicacionQr, 0, 1);
+        qrLayout.Controls.Add(qrImagenPanel, 0, 2);
+        qrLayout.Controls.Add(qrFooter, 0, 3);
+        _tabQrDinamico.Controls.Add(qrLayout);
+
+        _tabs = new TabControl { Dock = DockStyle.Fill };
+        _tabs.TabPages.Add(_tabCamara);
+        _tabs.TabPages.Add(_tabQrDinamico);
+        _tabs.SelectedIndexChanged += async (_, _) =>
+        {
+            if (_tabs.SelectedTab == _tabQrDinamico)
+                await ActualizarQrDinamicoAsync();
+        };
+        hostPanel.Controls.Add(_tabs);
+
+        _timerQrDinamico = new System.Windows.Forms.Timer { Interval = 5000 };
+        _timerQrDinamico.Tick += async (_, _) =>
+        {
+            if (_tabs.SelectedTab == _tabQrDinamico)
+                await ActualizarQrDinamicoAsync();
+        };
+        _timerQrDinamico.Start();
 
         var statusPanel = new Panel
         {
@@ -239,6 +363,16 @@ public class MainForm : Form
 
         await InicializarWebViewAsync();
         await ProbarConexionAsync();
+
+        try
+        {
+            await _realtimeClient.IniciarAsync();
+        }
+        catch (Exception ex)
+        {
+            _lblEstado.Text = $"Tiempo real sin conexión: {ex.Message}";
+        }
+
         await AplicarModoEntradaAsync();
     }
 
@@ -275,7 +409,13 @@ public class MainForm : Form
             // La cámara se libera al cerrar el proceso aunque el script falle.
         }
 
+        _realtimeClient.MarcacionRegistrada -= RealtimeClient_MarcacionRegistrada;
+        _ = _realtimeClient.DisposeAsync();
+
         _lectorBiometrico.HuellaCapturada -= LectorBiometrico_HuellaCapturada;
+        _timerQrDinamico.Stop();
+        _timerQrDinamico.Dispose();
+        _picQrDinamico.Image?.Dispose();
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
         _webView.Dispose();
@@ -556,6 +696,60 @@ public class MainForm : Form
         {
             _btnProbarConexion.Enabled = true;
         }
+    }
+
+    private async Task ActualizarQrDinamicoAsync()
+    {
+        if (_actualizandoQrDinamico)
+            return;
+
+        _actualizandoQrDinamico = true;
+
+        try
+        {
+            var qr = await _apiClient.ObtenerQrDinamicoAsync();
+            byte[] bytes = Convert.FromBase64String(qr.PngBase64);
+
+            using var memoria = new MemoryStream(bytes);
+            using var temporal = Image.FromStream(memoria);
+            var nuevaImagen = new Bitmap(temporal);
+
+            var anterior = _picQrDinamico.Image;
+            _picQrDinamico.Image = nuevaImagen;
+            anterior?.Dispose();
+
+            _lblQrDinamicoEstado.Text = $"QR vigente. Se renueva en {qr.SegundosRestantes} s.";
+            _lblQrDinamicoEstado.ForeColor = ColorExito;
+        }
+        catch (Exception ex)
+        {
+            _lblQrDinamicoEstado.Text = "QR no disponible: " + ex.Message;
+            _lblQrDinamicoEstado.ForeColor = ColorError;
+        }
+        finally
+        {
+            _actualizandoQrDinamico = false;
+        }
+    }
+
+    private void RealtimeClient_MarcacionRegistrada(ChecadorNotificacionDto notificacion)
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => RealtimeClient_MarcacionRegistrada(notificacion)));
+            return;
+        }
+
+        string tipo = TipoEventoItem.NombreDe(notificacion.TipoEvento);
+        string hora = notificacion.FechaHora.ToString("HH:mm:ss");
+
+        MostrarConfirmacion(
+            ConfirmacionTipo.Exito,
+            "Checado móvil registrado",
+            notificacion.NombreEmpleado ?? "Empleado",
+            $"{tipo} · {hora}");
+
+        _lblEstado.Text = $"{DateTime.Now:HH:mm:ss} · {notificacion.NombreEmpleado} · {tipo} · {notificacion.Origen}";
     }
 
     private async Task EjecutarScannerAsync(string script)

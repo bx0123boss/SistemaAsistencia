@@ -14,7 +14,8 @@ internal static class Program
         var settings = ChecadorSettings.Load();
         var apiClient = new ChecadorApiClient(settings);
         var lectorBiometrico = new LectorBiometricoUareU();
+        var realtimeClient = new ChecadorRealtimeClient(settings);
 
-        Application.Run(new MainForm(settings, apiClient, lectorBiometrico));
+        Application.Run(new MainForm(settings, apiClient, lectorBiometrico, realtimeClient));
     }
 }

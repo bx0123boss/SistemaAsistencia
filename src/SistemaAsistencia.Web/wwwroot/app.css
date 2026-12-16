@@ -831,3 +831,212 @@ h1, h2, h3, h4, h5, h6 {
         align-items: flex-start;
     }
 }
+
+/* Checado móvil y recepción QR -------------------------------------------- */
+.mobile-shell {
+    min-height: 100vh;
+    background: var(--sa-bg);
+}
+
+.mobile-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.1rem;
+    background: #fff;
+    border-bottom: 1px solid var(--sa-border);
+}
+
+.mobile-brand {
+    font-weight: 700;
+    font-size: 1.05rem;
+    letter-spacing: -0.02em;
+    color: var(--sa-text);
+}
+
+.mobile-brand span {
+    color: var(--sa-primary);
+}
+
+.mobile-brand-sub {
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--sa-muted);
+    white-space: nowrap;
+}
+
+.mobile-main {
+    max-width: 540px;
+    margin: 0 auto;
+    padding: 1rem 1rem 2rem;
+}
+
+.mobile-card {
+    background: #fff;
+    border: 1px solid var(--sa-border);
+    border-radius: 16px;
+    box-shadow: var(--sa-shadow);
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.mobile-card h1 {
+    font-size: 1.35rem;
+    margin-bottom: 0.5rem;
+}
+
+.mobile-muted {
+    color: var(--sa-muted);
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+.mobile-event-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin: 1.1rem 0;
+}
+
+.mobile-event-btn {
+    border: 1px solid var(--sa-border);
+    background: #fff;
+    color: var(--sa-text);
+    border-radius: 12px;
+    padding: 0.7rem 0.6rem;
+    font-size: 0.86rem;
+    font-weight: 600;
+    transition: all 0.15s ease;
+}
+
+.mobile-event-btn:hover {
+    border-color: #BFDBFE;
+    background: var(--sa-primary-soft);
+    color: var(--sa-primary);
+}
+
+.mobile-event-btn.active {
+    border-color: var(--sa-primary);
+    background: var(--sa-primary);
+    color: #fff;
+    box-shadow: 0 6px 14px -6px rgba(37, 99, 235, 0.7);
+}
+
+.mobile-scanner {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    margin: 0 0 1rem;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #0F172A;
+    touch-action: none;
+}
+
+.mobile-scanner video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #000;
+    touch-action: none;
+}
+
+.mobile-zoom-label {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    display: none;
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(2, 6, 23, 0.7);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+}
+
+.mobile-scanner-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    text-align: center;
+    font-size: 0.9rem;
+    color: #CBD5E1;
+    background: radial-gradient(circle at center, #1E293B 0, #0F172A 70%);
+}
+
+.mobile-result {
+    text-align: center;
+}
+
+.mobile-result-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 1rem;
+    border-radius: 50%;
+    background: var(--sa-primary);
+    color: #fff;
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+.mobile-result.success .mobile-result-icon {
+    background: var(--sa-success);
+}
+
+.mobile-result.error .mobile-result-icon {
+    background: var(--sa-danger);
+}
+
+.mobile-result-name {
+    margin-bottom: 0.25rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.mobile-result.success .mobile-result-name {
+    color: #047857;
+}
+
+.mobile-result.error h1 {
+    color: #B91C1C;
+}
+
+.mobile-result .btn {
+    margin-top: 1rem;
+}
+
+.qr-reception-card {
+    max-width: 520px;
+    margin: 0 auto;
+}
+
+.qr-reception-image {
+    width: 320px;
+    max-width: 100%;
+    height: auto;
+    padding: 1rem;
+    border: 1px solid var(--sa-border);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: var(--sa-shadow);
+}
+
+.qr-reception-countdown {
+    margin-top: 1rem;
+    font-size: 1.05rem;
+    color: var(--sa-text);
+}

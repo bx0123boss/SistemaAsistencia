@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using SistemaAsistencia.Web.Api;
 using SistemaAsistencia.Web.Components;
 using SistemaAsistencia.Web.Data;
+using SistemaAsistencia.Web.Hubs;
 using SistemaAsistencia.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,6 +25,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddSignalR();
 
 builder.Services.AddScoped<Conexion>();
 builder.Services.AddScoped<AuditoriaService>();
@@ -41,6 +43,10 @@ builder.Services.AddScoped<ConfiguracionService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<CredencialQrService>();
 builder.Services.AddScoped<ChecadorService>();
+builder.Services.AddScoped<QrCodeImageService>();
+builder.Services.AddScoped<DispositivoEmpleadoService>();
+builder.Services.AddScoped<QrDinamicoService>();
+builder.Services.AddScoped<ChecadorMovilService>();
 
 var app = builder.Build();
 
@@ -52,7 +58,8 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+// Se permite HTTP directo en la red local. HTTPS sigue disponible para las vistas móviles.
+// app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -118,6 +125,7 @@ app.MapPost("/auth/logout", async (HttpContext httpContext) =>
 });
 
 app.MapChecadorEndpoints();
+app.MapHub<ChecadorHub>("/hubs/checador");
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

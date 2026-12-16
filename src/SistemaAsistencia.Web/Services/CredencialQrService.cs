@@ -1,4 +1,3 @@
-using QRCoder;
 using SistemaAsistencia.Web.Models;
 
 namespace SistemaAsistencia.Web.Services;
@@ -13,10 +12,12 @@ public class CredencialQrService
     private const string Version = "v1";
 
     private readonly EmpleadoService _empleadoService;
+    private readonly QrCodeImageService _qrCodeImageService;
 
-    public CredencialQrService(EmpleadoService empleadoService)
+    public CredencialQrService(EmpleadoService empleadoService, QrCodeImageService qrCodeImageService)
     {
         _empleadoService = empleadoService;
+        _qrCodeImageService = qrCodeImageService;
     }
 
     public string ConstruirPayload(Empleado empleado)
@@ -34,11 +35,7 @@ public class CredencialQrService
             throw new InvalidOperationException("El empleado no tiene token QR. Regenera la credencial.");
 
         string payload = ConstruirPayload(empleado);
-
-        using var generator = new QRCodeGenerator();
-        using var qrData = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.Q);
-        using var qrCode = new PngByteQRCode(qrData);
-        return qrCode.GetGraphic(20);
+        return _qrCodeImageService.GenerarPng(payload);
     }
 
     public async Task<Empleado?> ValidarCredencialAsync(string? payload)

@@ -129,6 +129,7 @@ Campos:
 - UsuarioRegistroId
 - Observaciones
 
+
 Un empleado tendrá una sola asignación de horario vigente para una misma fecha.
 
 Cuando cambie su jornada, se registrará una nueva asignación. La anterior conservará su vigencia histórica.
@@ -154,7 +155,7 @@ Tipos de evento:
 - EntradaComida.
 - Salida.
 
-El origen distinguirá registros manuales, biométricos y de webcam QR: `Manual`, `Biometrico` y `WebcamQR`. La restricción `CK_EventosAsistencia_Origen` debe permitir los tres valores.
+El origen distinguirá registros manuales, biométricos, de webcam QR y de celular: `Manual`, `Biometrico`, `CelularQR` y `WebcamQR`. La restricción `CK_EventosAsistencia_Origen` debe permitir los cuatro valores.
 
 Las marcaciones originales no deberán eliminarse ni modificarse directamente.
 
@@ -586,12 +587,38 @@ Claves iniciales (con valores por defecto conforme a LFT, editables por cada emp
 - `Nomina.RedondeoCentavos` (`Floor` / `Round` / `Ceil`)
 - `Nomina.ToleranciaRetardoDefault` (minutos)
 
+### 3.30. DispositivosEmpleado
+
+Almacena la llave criptográfica única vinculada al teléfono celular de cada empleado para el checado móvil mediante escaneo del QR dinámico de recepción (`Origen = 'CelularQR'`).
+
+Campos:
+
+- Id
+- EmpleadoId
+- LlaveHash
+- TokenActivacion
+- TokenActivacionExpira
+- NombreDispositivo
+- FechaVinculacion
+- Activo
+
+Reglas de integridad:
+
+- `LlaveHash` deberá ser único (`UNIQUE`) y almacenar el hash SHA-256 en hexadecimal del secreto de 256 bits generado en el navegador móvil del empleado, nunca el secreto en texto plano. La unicidad se implementa con un índice único filtrado (`WHERE LlaveHash IS NOT NULL`) para permitir filas pendientes de activación con `LlaveHash = NULL`.
+- Un empleado podrá tener únicamente un dispositivo con `Activo = 1` a la vez. Se refuerza con un índice único filtrado sobre `EmpleadoId` (`WHERE Activo = 1`); al vincular un dispositivo nuevo, los registros anteriores del mismo empleado pasarán a `Activo = 0` en la misma transacción.
+- Las filas pendientes de activación usan `Activo = 0`, `LlaveHash = NULL`, `TokenActivacion` y `TokenActivacionExpira`. Al abrir el enlace y vincular el teléfono, la fila se actualiza con el hash, `FechaVinculacion`, `NombreDispositivo` y `Activo = 1`.
+- `TokenActivacion` será de un solo uso y caducará automáticamente al cumplirse `TokenActivacionExpira` (vigencia de 15 minutos). Al consumirse se limpian ambos campos.
+- El registro de la marcación desde el celular usará `Origen = 'CelularQR'` en `EventosAsistencia`.
+
+Scripts: `Database/Tables/12_DispositivosEmpleado.sql` para la tabla y `Database/Tables/13_EventosAsistencia_Origen_CelularQR.sql` para ampliar el origen de asistencia.
+
 ## 4. Relaciones principales
 
 - Un empleado puede tener múltiples registros de sueldo.
 - Un empleado puede tener múltiples asignaciones de horario.
 - Un horario contiene varios días configurados.
 - Un empleado puede tener múltiples eventos de asistencia.
+- Un empleado puede tener múltiples dispositivos históricos, pero solo uno activo.
 - Un empleado puede tener múltiples incidencias.
 - Un empleado puede tener múltiples permisos y vacaciones.
 - Un empleado puede tener múltiples registros de horas extras.

@@ -71,3 +71,11 @@ Todos los módulos seguirán la arquitectura de `02-ARQUITECTURA.md`: Blazor par
 - **Services:** `EmpleadoService` (token), `CredencialQrService` (QR/validación), `ChecadorService` (registro), `AsistenciaService` (reglas de marcación).
 - **API:** `POST /api/checador/registrar`, `GET /api/checador/estado` (clave `X-Api-Key`).
 - **Tablas:** `Empleados.CodigoQrToken`; `EventosAsistencia.Origen` con `WebcamQR` y `Biometrico`.
+
+### 2.11. Checado móvil y QR dinámico (Fase 7.3)
+- **Responsabilidad:** Vincular una llave única al teléfono del empleado, mostrar un QR dinámico anti-foto en recepción, registrar la marcación desde el celular con `Origen = 'CelularQR'` y notificar en tiempo real a la app WinForms.
+- **Páginas/componentes Blazor:** `DispositivoMovilCard`, `/vincular-dispositivo/{token}`, `/checar-movil`, `/recepcion-qr`.
+- **App cliente:** pestaña de QR dinámico y cliente SignalR en `SistemaAsistencia.Checador`.
+- **Services:** `DispositivoEmpleadoService`, `QrDinamicoService`, `ChecadorMovilService`, `AsistenciaService`.
+- **Hub:** `ChecadorHub` en `/hubs/checador` (API key para WinForms).
+- **Tablas:** `DispositivosEmpleado`; `EventosAsistencia.Origen` con `CelularQR`.

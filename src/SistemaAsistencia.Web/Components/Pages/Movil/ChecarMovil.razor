@@ -1,0 +1,282 @@
+@page "/checar-movil"
+@layout MobileLayout
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@using SistemaAsistencia.Web.DTOs
+@using SistemaAsistencia.Web.Models
+@using SistemaAsistencia.Web.Services
+@inject IJSRuntime JS
+@inject ChecadorMovilService ChecadorMovilService
+
+<PageTitle>Checar asistencia - Sistema de Asistencia</PageTitle>
+
+<HeadContent>
+    <script src="js/zxingjs.index.min.js"></script>
+    <script src="js/movil-escaner.js"></script>
+</HeadContent>
+
+@if (_verificandoLlave)
+{
+    <div class="mobile-card text-center">
+        <div class="mobile-muted">Verificando dispositivo...</div>
+    </div>
+}
+else if (!_tieneLlave)
+{
+    <div class="mobile-card">
+        <h1>Dispositivo no vinculado</h1>
+        <p class="mobile-muted">
+            Este navegador no tiene una llave de checado. Solicita a Recursos Humanos
+            el enlace de activación para vincular tu teléfono.
+        </p>
+    </div>
+}
+else if (_resultadoVisible && _resultado is not null)
+{
+    <div class="mobile-card mobile-result @(_resultado.Exito ? "success" : "error")">
+        <div class="mobile-result-icon">@(_resultado.Exito ? "✓" : "!")</div>
+        <h1>@(_resultado.Exito ? "Marcación registrada" : "No se pudo registrar")</h1>
+
+        @if (_resultado.Exito)
+        {
+            <p class="mobile-result-name">@_resultado.NombreEmpleado</p>
+            <p>@TipoEventoAsistencia.Etiqueta(_resultado.TipoEvento ?? _tipoEvento)</p>
+            <p class="mobile-muted">@(_resultado.FechaHora?.ToString("HH:mm:ss") ?? DateTime.Now.ToString("HH:mm:ss"))</p>
+        }
+        else
+        {
+            <p class="mobile-muted">@_resultado.Mensaje</p>
+        }
+
+        <button type="button" class="btn btn-primary w-100" @onclick="EscanearOtraVez">
+            Escanear de nuevo
+        </button>
+    </div>
+}
+else
+{
+    <div class="mobile-card">
+        <h1>Checar asistencia</h1>
+        <p class="mobile-muted">Selecciona el tipo de evento y escanea el QR que se muestra en recepción.</p>
+
+        <div class="mobile-event-grid">
+            @foreach (var evento in Eventos)
+            {
+                <button type="button"
+                        class="mobile-event-btn @(_tipoEvento == evento.Codigo ? "active" : "")"
+                        @onclick="() => _tipoEvento = evento.Codigo">
+                    @evento.Nombre
+                </button>
+            }
+        </div>
+
+        <div class="mobile-scanner">
+            <video id="movilVideo" autoplay muted playsinline></video>
+            <div id="movilZoomLabel" class="mobile-zoom-label" style="display:none" aria-hidden="true"></div>
+            @if (!_camaraActiva)
+            {
+                <div class="mobile-scanner-placeholder">Activa la cámara para escanear</div>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(_mensaje))
+        {
+            <div class="alert alert-warning py-2">@_mensaje</div>
+        }
+
+        @if (!_camaraActiva)
+        {
+            <button type="button" class="btn btn-primary w-100" @onclick="IniciarCamaraAsync" disabled="@_iniciandoCamara">
+                @(_iniciandoCamara ? "Abriendo cámara..." : "Activar cámara")
+            </button>
+        }
+        else
+        {
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-primary flex-fill" @onclick="CambiarCamaraAsync">
+                    Cambiar cámara
+                </button>
+                <button type="button" class="btn btn-outline-secondary flex-fill" @onclick="DetenerCamaraAsync">
+                    Detener cámara
+                </button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private static readonly EventoItem[] Eventos =
+    {
+        new("Entrada", "Entrada"),
+        new("SalidaComida", "Salida a comer"),
+        new("EntradaComida", "Entrada de comer"),
+        new("Salida", "Salida")
+    };
+
+    private bool _verificandoLlave = true;
+    private bool _tieneLlave;
+    private bool _iniciandoCamara;
+    private bool _camaraActiva;
+    private bool _procesando;
+    private bool _resultadoVisible;
+    private string _tipoEvento = TipoEventoAsistencia.Entrada;
+    private string? _mensaje;
+    private ChecadorRegistroRespuestaDto? _resultado;
+    private DotNetObjectReference<ChecarMovil>? _dotNetRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            _tieneLlave = await JS.InvokeAsync<bool>("movilDispositivo.tieneLlave");
+        }
+        catch
+        {
+            _tieneLlave = false;
+        }
+        finally
+        {
+            _verificandoLlave = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task IniciarCamaraAsync()
+    {
+        _iniciandoCamara = true;
+        _mensaje = null;
+
+        try
+        {
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("movilEscaner.iniciar", "movilVideo", _dotNetRef);
+            _camaraActiva = true;
+        }
+        catch (Exception)
+        {
+            _camaraActiva = false;
+            _mensaje = "No se pudo abrir la cámara. Revisa los permisos del navegador y que la página se abra por HTTPS.";
+        }
+        finally
+        {
+            _iniciandoCamara = false;
+        }
+    }
+
+    private async Task DetenerCamaraAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("movilEscaner.detener");
+        }
+        catch
+        {
+            // La cámara se libera al salir de la página aunque falle el script.
+        }
+
+        _camaraActiva = false;
+    }
+
+    private async Task CambiarCamaraAsync()
+    {
+        _mensaje = null;
+
+        try
+        {
+            await JS.InvokeVoidAsync("movilEscaner.cambiarCamara");
+        }
+        catch
+        {
+            _camaraActiva = false;
+            _mensaje = "No se pudo cambiar de cámara. Vuelve a activarla.";
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnQrLeido(string tokenQr)
+    {
+        if (_procesando)
+            return;
+
+        _procesando = true;
+
+        try
+        {
+            await DetenerCamaraAsync();
+            string? hash = await JS.InvokeAsync<string?>("movilDispositivo.obtenerHashLlave");
+
+            if (string.IsNullOrWhiteSpace(hash))
+            {
+                _resultado = new ChecadorRegistroRespuestaDto
+                {
+                    Exito = false,
+                    Mensaje = "Este navegador no tiene una llave de checado vinculada."
+                };
+            }
+            else
+            {
+                _resultado = await ChecadorMovilService.RegistrarAsync(new ChecadorMovilRegistroDto
+                {
+                    LlaveHash = hash,
+                    TokenQr = tokenQr,
+                    TipoEvento = _tipoEvento
+                });
+            }
+
+            _resultadoVisible = true;
+            _mensaje = null;
+        }
+        catch (Exception ex)
+        {
+            _resultado = new ChecadorRegistroRespuestaDto
+            {
+                Exito = false,
+                Mensaje = ex.Message
+            };
+            _resultadoVisible = true;
+            _mensaje = null;
+        }
+        finally
+        {
+            _procesando = false;
+            StateHasChanged();
+        }
+    }
+
+    private void EscanearOtraVez()
+    {
+        _resultadoVisible = false;
+        _resultado = null;
+        _mensaje = null;
+        _camaraActiva = false;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("movilEscaner.detener");
+        }
+        catch
+        {
+            // Ignorar errores de JS durante el cierre.
+        }
+
+        _dotNetRef?.Dispose();
+    }
+
+    private sealed class EventoItem
+    {
+        public string Codigo { get; }
+        public string Nombre { get; }
+
+        public EventoItem(string codigo, string nombre)
+        {
+            Codigo = codigo;
+            Nombre = nombre;
+        }
+    }
+}
